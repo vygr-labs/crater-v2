@@ -53,6 +53,9 @@ struct SettingsService::Impl
     bool    autoAdvance      = false;
     int     autoAdvanceDelay = 20;
     bool    autoAdvanceLoop  = false;
+    // UI language — "en" is the built-in English source; any other value is a
+    // Qt locale code with a bundled crater_<code>.qm catalog. See header.
+    QString language         = QStringLiteral("en");
 
     // "Settings/" prefix groups every key under this service so the
     // QSettings tree stays self-documenting: anything outside this prefix
@@ -80,6 +83,7 @@ struct SettingsService::Impl
     static constexpr const char* kAutoAdvance      = "Settings/autoAdvance";
     static constexpr const char* kAutoAdvanceDelay = "Settings/autoAdvanceDelaySeconds";
     static constexpr const char* kAutoAdvanceLoop  = "Settings/autoAdvanceLoop";
+    static constexpr const char* kLanguage         = "Settings/language";
 };
 
 SettingsService::SettingsService(QObject* parent)
@@ -109,6 +113,7 @@ SettingsService::SettingsService(QObject* parent)
     m_impl->autoAdvance      = s.value(QString::fromLatin1(Impl::kAutoAdvance),      m_impl->autoAdvance).toBool();
     m_impl->autoAdvanceDelay = s.value(QString::fromLatin1(Impl::kAutoAdvanceDelay), m_impl->autoAdvanceDelay).toInt();
     m_impl->autoAdvanceLoop  = s.value(QString::fromLatin1(Impl::kAutoAdvanceLoop),  m_impl->autoAdvanceLoop).toBool();
+    m_impl->language         = s.value(QString::fromLatin1(Impl::kLanguage),         m_impl->language).toString();
 }
 
 SettingsService::~SettingsService() = default;
@@ -135,6 +140,7 @@ bool    SettingsService::showSongCcli() const      { return m_impl->showSongCcli
 bool    SettingsService::autoAdvance() const             { return m_impl->autoAdvance; }
 int     SettingsService::autoAdvanceDelaySeconds() const { return m_impl->autoAdvanceDelay; }
 bool    SettingsService::autoAdvanceLoop() const         { return m_impl->autoAdvanceLoop; }
+QString SettingsService::language() const                { return m_impl->language; }
 
 qreal SettingsService::fontScale() const
 {
@@ -341,6 +347,19 @@ void SettingsService::setAutoAdvanceLoop(bool v)
     m_impl->autoAdvanceLoop = v;
     m_impl->settings.setValue(QString::fromLatin1(Impl::kAutoAdvanceLoop), v);
     emit autoAdvanceLoopChanged();
+}
+
+void SettingsService::setLanguage(const QString& code)
+{
+    // Normalize empties to the English source sentinel so "" and "en" don't
+    // thrash the persisted value or the change signal. TranslationService is
+    // the consumer — it reacts to setLanguage() by swapping the QTranslator and
+    // retranslating; this setter only owns persistence + the notify.
+    const QString normalized = code.isEmpty() ? QStringLiteral("en") : code;
+    if (m_impl->language == normalized) return;
+    m_impl->language = normalized;
+    m_impl->settings.setValue(QString::fromLatin1(Impl::kLanguage), normalized);
+    emit languageChanged();
 }
 
 }  // namespace crater

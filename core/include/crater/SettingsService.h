@@ -121,6 +121,15 @@ private:
     Q_PROPERTY(bool    autoAdvance             READ autoAdvance             WRITE setAutoAdvance             NOTIFY autoAdvanceChanged)
     Q_PROPERTY(int     autoAdvanceDelaySeconds READ autoAdvanceDelaySeconds WRITE setAutoAdvanceDelaySeconds NOTIFY autoAdvanceDelaySecondsChanged)
     Q_PROPERTY(bool    autoAdvanceLoop         READ autoAdvanceLoop         WRITE setAutoAdvanceLoop         NOTIFY autoAdvanceLoopChanged)
+    // UI language — the operator-console interface locale. "en" (default) is the
+    // built-in English source; any other value is a Qt locale code (e.g. "es",
+    // "pt_BR", "zh_CN") whose crater_<code>.qm catalog is loaded and installed.
+    // Persisted here so the choice survives restarts and is read once at startup
+    // — before QML loads — so the first paint is already in the chosen language.
+    // The live-swap mechanism (QTranslator + QQmlEngine::retranslate) lives in
+    // the app-layer TranslationService, which owns the engine; this service is
+    // just the persisted source of truth it reads and writes.
+    Q_PROPERTY(QString language           READ language           WRITE setLanguage           NOTIFY languageChanged)
 
 public:
     explicit SettingsService(QObject* parent = nullptr);
@@ -149,6 +158,7 @@ public:
     bool    autoAdvance() const;
     int     autoAdvanceDelaySeconds() const;
     bool    autoAdvanceLoop() const;
+    QString language() const;
 
     void setThemeMode(const QString& mode);
     void setFontSize(const QString& size);
@@ -172,6 +182,7 @@ public:
     void setAutoAdvance(bool v);
     void setAutoAdvanceDelaySeconds(int v);
     void setAutoAdvanceLoop(bool v);
+    void setLanguage(const QString& code);
 
 signals:
     void themeModeChanged();
@@ -196,6 +207,7 @@ signals:
     void autoAdvanceChanged();
     void autoAdvanceDelaySecondsChanged();
     void autoAdvanceLoopChanged();
+    void languageChanged();
 
 private:
     struct Impl;
