@@ -91,6 +91,14 @@ private:
     Q_PROPERTY(bool    showStrongsTab     READ showStrongsTab     WRITE setShowStrongsTab     NOTIFY showStrongsTabChanged)
     Q_PROPERTY(bool    showSongAuthor     READ showSongAuthor     WRITE setShowSongAuthor     NOTIFY showSongAuthorChanged)
     Q_PROPERTY(bool    showSongCcli       READ showSongCcli       WRITE setShowSongCcli       NOTIFY showSongCcliChanged)
+    // Global default fit mode for projected image / video media items:
+    // "contain" (default — letterbox, whole frame visible), "cover" (fill the
+    // canvas, overflow cropped), or "stretch" (fill exactly, aspect ignored).
+    // Applies to any media item whose own fit_mode is "default" (MediaItem's
+    // per-item override wins otherwise). The render layer resolves the effective
+    // fit; this is only the fallback. Default "contain" reproduces the prior
+    // always-letterbox behavior so existing installs look unchanged.
+    Q_PROPERTY(QString mediaDefaultFit    READ mediaDefaultFit    WRITE setMediaDefaultFit    NOTIFY mediaDefaultFitChanged)
 
 public:
     explicit SettingsService(QObject* parent = nullptr);
@@ -112,6 +120,7 @@ public:
     bool    showStrongsTab() const;
     bool    showSongAuthor() const;
     bool    showSongCcli() const;
+    QString mediaDefaultFit() const;
 
     void setThemeMode(const QString& mode);
     void setFontSize(const QString& size);
@@ -128,6 +137,7 @@ public:
     void setShowStrongsTab(bool v);
     void setShowSongAuthor(bool v);
     void setShowSongCcli(bool v);
+    void setMediaDefaultFit(const QString& v);
 
 signals:
     void themeModeChanged();
@@ -145,6 +155,7 @@ signals:
     void showStrongsTabChanged();
     void showSongAuthorChanged();
     void showSongCcliChanged();
+    void mediaDefaultFitChanged();
 
 private:
     struct Impl;

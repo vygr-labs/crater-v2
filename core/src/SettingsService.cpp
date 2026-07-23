@@ -43,6 +43,9 @@ struct SettingsService::Impl
     bool    showStrongs      = true;
     bool    showSongAuthor   = true;
     bool    showSongCcli     = true;
+    // "contain" (letterbox) is the safe default — it never crops content the
+    // operator might not know is being clipped. Cover/stretch are opt-in.
+    QString mediaDefaultFit  = QStringLiteral("contain");
 
     // "Settings/" prefix groups every key under this service so the
     // QSettings tree stays self-documenting: anything outside this prefix
@@ -63,6 +66,7 @@ struct SettingsService::Impl
     static constexpr const char* kShowStrongs    = "Settings/showStrongsTab";
     static constexpr const char* kShowSongAuth   = "Settings/showSongAuthor";
     static constexpr const char* kShowSongCcli   = "Settings/showSongCcli";
+    static constexpr const char* kMediaDefaultFit = "Settings/mediaDefaultFit";
 };
 
 SettingsService::SettingsService(QObject* parent)
@@ -85,6 +89,7 @@ SettingsService::SettingsService(QObject* parent)
     m_impl->showStrongs    = s.value(QString::fromLatin1(Impl::kShowStrongs),   m_impl->showStrongs).toBool();
     m_impl->showSongAuthor = s.value(QString::fromLatin1(Impl::kShowSongAuth),  m_impl->showSongAuthor).toBool();
     m_impl->showSongCcli   = s.value(QString::fromLatin1(Impl::kShowSongCcli),  m_impl->showSongCcli).toBool();
+    m_impl->mediaDefaultFit = s.value(QString::fromLatin1(Impl::kMediaDefaultFit), m_impl->mediaDefaultFit).toString();
 }
 
 SettingsService::~SettingsService() = default;
@@ -104,6 +109,7 @@ bool    SettingsService::showVerseNumbers() const  { return m_impl->showVerseNum
 bool    SettingsService::showStrongsTab() const    { return m_impl->showStrongs; }
 bool    SettingsService::showSongAuthor() const    { return m_impl->showSongAuthor; }
 bool    SettingsService::showSongCcli() const      { return m_impl->showSongCcli; }
+QString SettingsService::mediaDefaultFit() const   { return m_impl->mediaDefaultFit; }
 
 qreal SettingsService::fontScale() const
 {
@@ -241,6 +247,21 @@ void SettingsService::setShowSongCcli(bool v)
     m_impl->showSongCcli = v;
     m_impl->settings.setValue(QString::fromLatin1(Impl::kShowSongCcli), v);
     emit showSongCcliChanged();
+}
+
+void SettingsService::setMediaDefaultFit(const QString& v)
+{
+    // Guard against arbitrary writes from QML — only the three real fit tokens
+    // are accepted; anything else collapses to "contain" so a stray value can
+    // never leave media un-renderable. "default" is intentionally rejected here
+    // (this IS the default; a media item pointing at it would loop forever).
+    const QString normalized =
+        (v == QStringLiteral("cover") || v == QStringLiteral("stretch"))
+            ? v : QStringLiteral("contain");
+    if (m_impl->mediaDefaultFit == normalized) return;
+    m_impl->mediaDefaultFit = normalized;
+    m_impl->settings.setValue(QString::fromLatin1(Impl::kMediaDefaultFit), normalized);
+    emit mediaDefaultFitChanged();
 }
 
 }  // namespace crater
