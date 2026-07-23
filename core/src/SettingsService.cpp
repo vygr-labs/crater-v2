@@ -141,6 +141,7 @@ bool    SettingsService::autoAdvance() const             { return m_impl->autoAd
 int     SettingsService::autoAdvanceDelaySeconds() const { return m_impl->autoAdvanceDelay; }
 bool    SettingsService::autoAdvanceLoop() const         { return m_impl->autoAdvanceLoop; }
 QString SettingsService::language() const                { return m_impl->language; }
+bool    SettingsService::hasExplicitLanguage() const     { return m_impl->settings.contains(QString::fromLatin1(Impl::kLanguage)); }
 
 qreal SettingsService::fontScale() const
 {
