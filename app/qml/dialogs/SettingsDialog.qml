@@ -18,6 +18,7 @@ ModalShell {
         { id: "scripture",     label: qsTr("Scripture"),      iconName: "book-open" },
         { id: "song",          label: qsTr("Song"),           iconName: "music" },
         { id: "media",         label: qsTr("Media"),          iconName: "image" },
+        { id: "search",        label: qsTr("Search"),         iconName: "search" },
         { id: "remoteControl", label: qsTr("Remote Control"), iconName: "tv" },
         { id: "ndi",           label: qsTr("NDI"),            iconName: "radio" },
         { id: "diagnostics",   label: qsTr("Diagnostics"),    iconName: "info" }
@@ -101,6 +102,7 @@ ModalShell {
                         case "scripture":     return scriptureComp
                         case "song":          return songComp
                         case "media":         return mediaComp
+                        case "search":        return searchComp
                         case "remoteControl": return remoteComp
                         case "ndi":           return ndiComp
                         case "diagnostics":   return diagnosticsComp
@@ -151,6 +153,7 @@ ModalShell {
     Component { id: scriptureComp;  ScriptureSection     { } }
     Component { id: songComp;       SongSection          { } }
     Component { id: mediaComp;      MediaSection         { } }
+    Component { id: searchComp;     SearchSection        { } }
     Component { id: remoteComp;     RemoteControlSection { } }
     Component { id: ndiComp;        NdiSection           { } }
     Component { id: diagnosticsComp; DiagnosticsSection   { } }

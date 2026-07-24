@@ -69,6 +69,7 @@ qt_add_qml_module(crater
         qml/LucideIcons.qml
         qml/Workspaces.qml
         qml/ModalLayer.qml
+        qml/GlobalSearchOverlay.qml
         qml/ProjectionWindow.qml
         qml/NdiCanvas.qml
 
@@ -176,6 +177,7 @@ qt_add_qml_module(crater
         qml/dialogs/settings/ScriptureSection.qml
         qml/dialogs/settings/SongSection.qml
         qml/dialogs/settings/MediaSection.qml
+        qml/dialogs/settings/SearchSection.qml
         qml/dialogs/settings/RemoteControlSection.qml
         qml/dialogs/settings/NdiSection.qml
         qml/dialogs/settings/DiagnosticsSection.qml

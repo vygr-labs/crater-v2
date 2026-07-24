@@ -1,8 +1,47 @@
 #include "crater/SettingsService.h"
 
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSettings>
+#include <QStringList>
 
 namespace crater {
+
+namespace {
+
+// Global-search palette validation + defaults, kept in one place so the ctor
+// read, the getter's default fill, and setGlobalSearchAction() agree on what a
+// legal (type, action) pair is.
+const QStringList& gsTypes()
+{
+    static const QStringList t{ QStringLiteral("scripture"), QStringLiteral("songs"),
+                                QStringLiteral("strongs"),   QStringLiteral("media"),
+                                QStringLiteral("themes") };
+    return t;
+}
+
+bool gsIsAction(const QString& a)
+{
+    return a == QLatin1String("preview")
+        || a == QLatin1String("reveal")
+        || a == QLatin1String("golive");
+}
+
+// Defaults deliberately differ by type — see the header note. Projectable
+// content stages to Preview (safe: nothing hits the projector by accident);
+// lookup/manage types reveal in their tab.
+QVariantMap gsDefaults()
+{
+    QVariantMap m;
+    m.insert(QStringLiteral("scripture"), QStringLiteral("preview"));
+    m.insert(QStringLiteral("songs"),     QStringLiteral("preview"));
+    m.insert(QStringLiteral("media"),     QStringLiteral("preview"));
+    m.insert(QStringLiteral("strongs"),   QStringLiteral("reveal"));
+    m.insert(QStringLiteral("themes"),    QStringLiteral("reveal"));
+    return m;
+}
+
+}  // namespace
 
 struct SettingsService::Impl
 {
@@ -56,6 +95,9 @@ struct SettingsService::Impl
     // "contain" (letterbox) is the safe default — it never crops content the
     // operator might not know is being clipped. Cover/stretch are opt-in.
     QString mediaDefaultFit  = QStringLiteral("contain");
+    // Per-type global-search actions. Seeded with gsDefaults() then overlaid
+    // with any persisted overrides at construction, so it's always complete.
+    QVariantMap globalSearchActions;
 
     // "Settings/" prefix groups every key under this service so the
     // QSettings tree stays self-documenting: anything outside this prefix
@@ -84,6 +126,7 @@ struct SettingsService::Impl
     static constexpr const char* kAutoAdvanceDelay = "Settings/autoAdvanceDelaySeconds";
     static constexpr const char* kAutoAdvanceLoop  = "Settings/autoAdvanceLoop";
     static constexpr const char* kMediaDefaultFit = "Settings/mediaDefaultFit";
+    static constexpr const char* kGlobalSearchActions = "Settings/globalSearchActions";
 };
 
 SettingsService::SettingsService(QObject* parent)
@@ -114,6 +157,22 @@ SettingsService::SettingsService(QObject* parent)
     m_impl->autoAdvanceDelay = s.value(QString::fromLatin1(Impl::kAutoAdvanceDelay), m_impl->autoAdvanceDelay).toInt();
     m_impl->autoAdvanceLoop  = s.value(QString::fromLatin1(Impl::kAutoAdvanceLoop),  m_impl->autoAdvanceLoop).toBool();
     m_impl->mediaDefaultFit = s.value(QString::fromLatin1(Impl::kMediaDefaultFit), m_impl->mediaDefaultFit).toString();
+
+    // Global-search actions: start from the per-type defaults, then overlay any
+    // persisted overrides. Each override is validated so a hand-edited or
+    // stale registry value can't seed an unknown type/action into the map.
+    m_impl->globalSearchActions = gsDefaults();
+    {
+        const QString raw = s.value(QString::fromLatin1(Impl::kGlobalSearchActions)).toString();
+        if (!raw.isEmpty()) {
+            const QJsonObject obj = QJsonDocument::fromJson(raw.toUtf8()).object();
+            for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
+                const QString action = it.value().toString();
+                if (gsTypes().contains(it.key()) && gsIsAction(action))
+                    m_impl->globalSearchActions.insert(it.key(), action);
+            }
+        }
+    }
 }
 
 SettingsService::~SettingsService() = default;
@@ -141,6 +200,7 @@ bool    SettingsService::autoAdvance() const             { return m_impl->autoAd
 int     SettingsService::autoAdvanceDelaySeconds() const { return m_impl->autoAdvanceDelay; }
 bool    SettingsService::autoAdvanceLoop() const         { return m_impl->autoAdvanceLoop; }
 QString SettingsService::mediaDefaultFit() const   { return m_impl->mediaDefaultFit; }
+QVariantMap SettingsService::globalSearchActions() const { return m_impl->globalSearchActions; }
 
 qreal SettingsService::fontScale() const
 {
@@ -362,6 +422,20 @@ void SettingsService::setMediaDefaultFit(const QString& v)
     m_impl->mediaDefaultFit = normalized;
     m_impl->settings.setValue(QString::fromLatin1(Impl::kMediaDefaultFit), normalized);
     emit mediaDefaultFitChanged();
+}
+
+void SettingsService::setGlobalSearchAction(const QString& type, const QString& action)
+{
+    // Validate both halves — an unknown type or action is dropped rather than
+    // persisted, so the map QML reads can only ever hold legal pairs.
+    if (!gsTypes().contains(type) || !gsIsAction(action)) return;
+    if (m_impl->globalSearchActions.value(type).toString() == action) return;
+    m_impl->globalSearchActions.insert(type, action);
+    // Persist the whole map as one compact JSON object under a single key.
+    const QJsonObject obj = QJsonObject::fromVariantMap(m_impl->globalSearchActions);
+    m_impl->settings.setValue(QString::fromLatin1(Impl::kGlobalSearchActions),
+                              QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)));
+    emit globalSearchActionsChanged();
 }
 
 }  // namespace crater
