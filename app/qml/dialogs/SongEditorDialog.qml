@@ -111,7 +111,11 @@ ModalShell {
     property int _historyIndex: -1
     readonly property bool _canUndo: _historyIndex > 0
     readonly property bool _canRedo: _historyIndex < _history.length - 1
-    readonly property bool _isDirty: _historyIndex > 0
+    // Title, author, CCLI and theme live outside the section history, so
+    // they're compared against what was loaded instead.
+    readonly property string _metaKey: JSON.stringify([_title, _author, _ccli, _themeId])
+    property string _metaSaved: ""
+    readonly property bool _isDirty: _historyIndex > 0 || _metaKey !== _metaSaved
 
     // ── Theme list filtered to song-kind themes ─────────────────────────
     // Read once via ThemeService.allThemes and refiltered via the revision
@@ -182,6 +186,7 @@ ModalShell {
         _historyIndex = 0
         _currentSection = 0
         _refreshRawText()
+        _metaSaved = _metaKey
     }
 
     function _loadExisting(id) {
@@ -216,6 +221,7 @@ ModalShell {
         _historyIndex  = 0
         _currentSection = 0
         _refreshRawText()
+        _metaSaved = _metaKey
         _isLoading = false
     }
 
@@ -522,9 +528,9 @@ ModalShell {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        // Taller header to accommodate the bigger title input row below
-        // (row1 stays 44; row2 gets the extra height for a 44-tall input).
-        height: 104
+        // Row1 44, row2 60 for the 44-tall title input, row3 44 for
+        // author and CCLI.
+        height: 148
 
         // Row 1 — dialog title + section count + actions (undo/redo/close)
         Item {
@@ -610,7 +616,7 @@ ModalShell {
             anchors.top: headerRow1.bottom
             anchors.left: parent.left
             anchors.right: parent.right
-            anchors.bottom: parent.bottom
+            height: 60
             anchors.leftMargin: Theme.space.lg
             anchors.rightMargin: Theme.space.lg
 
@@ -757,6 +763,38 @@ ModalShell {
             }
         }
 
+        // Row 3 — author and CCLI number. Both show in Settings > Song and
+        // on the CCLI badges, so they need a place to be typed in.
+        Item {
+            id: headerRow3
+            anchors.top: headerRow2.bottom
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: Theme.space.lg
+            anchors.rightMargin: Theme.space.lg
+            height: 44
+
+            MetaField {
+                anchors.left: parent.left
+                anchors.right: ccliField.left
+                anchors.rightMargin: Theme.space.md
+                anchors.verticalCenter: parent.verticalCenter
+                text: root._author
+                placeholder: qsTr("Author")
+                onEdited: function(t) { root._author = t }
+            }
+            MetaField {
+                id: ccliField
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: 180
+                text: root._ccli
+                placeholder: qsTr("CCLI song number")
+                digitsOnly: true
+                onEdited: function(t) { root._ccli = t }
+            }
+        }
+
         // Bottom divider
         Rectangle {
             anchors.bottom: parent.bottom
@@ -764,6 +802,48 @@ ModalShell {
             anchors.right: parent.right
             height: 1
             color: Theme.color.borderSubtle
+        }
+    }
+
+    // One-line text box for the author / CCLI row.
+    component MetaField: Rectangle {
+        id: field
+        property string text: ""
+        property string placeholder: ""
+        property bool digitsOnly: false
+        signal edited(string text)
+
+        height: 32
+        radius: 0
+        color: Theme.color.canvas
+        border.color: fieldInput.activeFocus ? Theme.color.brand : Theme.color.borderStrong
+        border.width: 1
+
+        TextInput {
+            id: fieldInput
+            anchors.fill: parent
+            anchors.leftMargin: Theme.space.md
+            anchors.rightMargin: Theme.space.md
+            verticalAlignment: TextInput.AlignVCenter
+            color: Theme.color.textPrimary
+            font.family: Theme.font.family
+            font.pixelSize: Theme.font.bodySize
+            selectByMouse: true
+            clip: true
+            text: field.text
+            validator: field.digitsOnly ? digitsValidator : null
+            onTextEdited: field.edited(text)
+            onAccepted: root._saveSong()
+
+            RegularExpressionValidator { id: digitsValidator; regularExpression: /[0-9]{0,12}/ }
+
+            Text {
+                visible: fieldInput.text.length === 0
+                anchors.verticalCenter: parent.verticalCenter
+                text: field.placeholder
+                color: Theme.color.textTertiary
+                font: fieldInput.font
+            }
         }
     }
 

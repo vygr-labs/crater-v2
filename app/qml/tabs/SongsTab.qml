@@ -435,7 +435,8 @@ Item {
                             detail: cur === "oldest" ? "✓" : "",
                             action: function() { AppState.setLibrarySortMode("songs", "oldest") }})
                         items.push({ separator: true })
-                        items.push({ label: qsTr("Refresh"), iconName: "refresh-cw" })
+                        items.push({ label: qsTr("Refresh"), iconName: "refresh-cw",
+                            action: function() { SongService.reload() }})
 
                         AppState.openContextMenuAt(gearBtn,
                             gearBtn.width, gearBtn.height + 4,

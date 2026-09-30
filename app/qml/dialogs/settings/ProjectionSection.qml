@@ -139,26 +139,10 @@ Item {
             }
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.color.borderSubtle }
 
-            // Resolution — persisted via SettingsService.outputResolution.
-            // Today the projection window always uses the destination
-            // display's native geometry; a follow-up will letterbox /
-            // scale theme content when this preference differs.
-            Item { Layout.fillWidth: true; Layout.preferredHeight: 56
-                Column { anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                    Text { text: qsTr("Resolution"); color: Theme.color.textPrimary; font.family: Theme.font.family; font.pixelSize: Theme.font.bodySize; font.weight: Theme.font.weightMedium }
-                    Text { text: qsTr("Render canvas for theme content"); color: Theme.color.textTertiary; font.family: Theme.font.family; font.pixelSize: Theme.font.smallSize }
-                }
-                Combobox {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 180
-                    searchable: false
-                    options: ["3840×2160", "2560×1440", "1920×1080", "1280×720", "1024×768"]
-                    value: SettingsService.outputResolution
-                    onValueSelected: function(v) { SettingsService.outputResolution = v }
-                }
-            }
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.color.borderSubtle }
+            // Resolution is hidden until the projection window scales theme
+            // content to it. SettingsService.outputResolution still stores
+            // the value; today the window always renders at the display's
+            // native size, so the row did nothing.
 
             // Taskbar / Alt-Tab presence for the projection window. Off routes
             // it through Qt.Tool so a fixed projector stops showing up in the

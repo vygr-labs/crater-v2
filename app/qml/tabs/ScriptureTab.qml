@@ -13,8 +13,8 @@ import QtQuick.Controls.Basic
 //   • Single click on a verse pushes it to Preview.
 //   • Double-click or Enter promotes it to Live.
 //   • Arrow Up/Down from the search input moves fluid focus inside the list.
-//   • Right-click opens the standard context menu (Push Live, Add to
-//     Schedule, Mark Up, Add to Favorites, Add to Collection).
+//   • Right-click opens the context menu (Mark Up, Add to Schedule,
+//     Push to Live).
 //   • Switching translation (sidebar) preserves the focused (book, chapter,
 //     verse) coordinates when possible.
 //   • Verse count shows in the action bar.
@@ -1032,8 +1032,7 @@ Item {
                                              ? "controlled" : "crater"
                                   AppState.setScriptureInputMode(next)
                                   AppState.setSearch(root.tabKey, "")
-                              } },
-                            { separator: true }
+                              } }
                         ] : []),
                         // FTS-search-only: scope toggle across translations.
                         ...(root.mode === "search" ? [
@@ -1043,10 +1042,8 @@ Item {
                               action: function() {
                                   AppState.setScriptureSearchAllTranslations(
                                       !AppState.scriptureSearchAllTranslations)
-                              } },
-                            { separator: true }
-                        ] : []),
-                        { label: qsTr("Refresh"), iconName: "refresh-cw" }
+                              } }
+                        ] : [])
                     ]
                     AppState.openContextMenuAt(gearBtn,
                         gearBtn.width, gearBtn.height + 4,
@@ -1311,24 +1308,21 @@ Item {
                 property var _collapseStash: null
 
                 // Group order matches SongsTab and MediaTab: row-edit
-                // actions first (Mark Up — closest scripture analogue to
-                // Edit), then projection (Add to Schedule / Push to Live),
-                // then organization (Favorites / Collection), then utility
-                // (Refresh) last. Verses have no destructive action — they
-                // come from immutable Bible DBs — so the bottom slot stays
-                // safe rather than dangerous.
+                // actions first, then projection. Verses come from
+                // read-only Bible DBs, so markup lives on a schedule row:
+                // Mark Up adds the verse and opens that row's editor, the
+                // same one the schedule's Edit… opens.
                 menuItems: [
-                    { label: qsTr("Mark Up"),            iconName: "edit-3" },
+                    { label: qsTr("Mark Up…"), iconName: "edit-3",
+                      action: function() {
+                          root.addToScheduleFor(index)
+                          AppState.editScheduleItem(ScheduleService.currentItems.length - 1)
+                      } },
                     { separator: true },
                     { label: qsTr("Add to Schedule"), iconName: "plus",
                       action: function() { root.addToScheduleFor(index) } },
                     { label: qsTr("Push to Live"), iconName: "play",
-                      action: function() { root.pushLiveFor(index) } },
-                    { separator: true },
-                    { label: qsTr("Add to Favorites"),   iconName: "heart" },
-                    { label: qsTr("Add to Collection…"), iconName: "folder" },
-                    { separator: true },
-                    { label: qsTr("Refresh"), iconName: "refresh-cw" }
+                      action: function() { root.pushLiveFor(index) } }
                 ]
 
                 // Single-row focus path — used by plain clicks AND by
