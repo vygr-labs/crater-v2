@@ -60,6 +60,23 @@ Item {
         interval: 120
         onTriggered: root._debouncedQuery = root.queryText
     }
+
+    // A key that acts on the parsed reference (Enter, Ctrl+T, the arrows)
+    // can land inside the debounce, while fluidIndex still points at the
+    // PREVIOUS parse: "jn 3 16" + Enter put John 3:1 on screen. Settle the
+    // typed text first. onParsedRefChanged moves fluidIndex synchronously,
+    // so the caller reads the right verse straight after.
+    function _settleQuery() {
+        if (!queryDebounce.running) return
+        queryDebounce.stop()
+        _debouncedQuery = queryText
+    }
+
+    // A reference that doesn't resolve (a typo, a verse this translation
+    // lacks) must not act on whatever verse was there before.
+    function _typedReferenceUnresolved() {
+        return mode === "reference" && _parserQuery.length > 0 && !parsedRef
+    }
     // Text last written into the search input BY a sync rather than typed.
     // _syncInputToVerse rewrites the box after a schedule click, a verse
     // click and an arrow step, and that rewrite drives parsedRef exactly as
@@ -1499,6 +1516,7 @@ Item {
         target: AppState
         function onLibraryNavigateDown(extend) {
             if (AppState.tabKeys[AppState.activeTab] !== root.tabKey) return
+            root._settleQuery()
             if (root.currentVerses.length === 0) return
             if (extend) { root._extendSelectionByKey(1); return }
             // Plain arrow nav clears the multi-selection — operator is
@@ -1513,6 +1531,7 @@ Item {
         }
         function onLibraryNavigateUp(extend) {
             if (AppState.tabKeys[AppState.activeTab] !== root.tabKey) return
+            root._settleQuery()
             if (root.currentVerses.length === 0) return
             if (extend) { root._extendSelectionByKey(-1); return }
             AppState.clearLibrarySelected(root.tabKey)
@@ -1523,22 +1542,14 @@ Item {
         }
         function onLibraryActivate() {
             if (AppState.tabKeys[AppState.activeTab] !== root.tabKey) return
-            // Enter right after the last keystroke lands inside the 120 ms
-            // debounce, while fluidIndex still points at the PREVIOUS parse:
-            // "jn 3 16" + Enter put John 3:1 on screen. Settle the typed text
-            // first; onParsedRefChanged moves fluidIndex synchronously.
-            if (queryDebounce.running) {
-                queryDebounce.stop()
-                root._debouncedQuery = root.queryText
-            }
-            // A reference that doesn't resolve (a typo, a verse this
-            // translation lacks) must not send whatever was there before.
-            if (root.mode === "reference" && root._parserQuery.length > 0 && !root.parsedRef)
-                return
+            root._settleQuery()
+            if (root._typedReferenceUnresolved()) return
             if (root.fluidIndex >= 0) root.pushLiveFor(root.fluidIndex)
         }
         function onLibraryAddToSchedule() {
             if (AppState.tabKeys[AppState.activeTab] !== root.tabKey) return
+            root._settleQuery()
+            if (root._typedReferenceUnresolved()) return
             if (root.fluidIndex >= 0) root.addToScheduleFor(root.fluidIndex)
         }
     }
