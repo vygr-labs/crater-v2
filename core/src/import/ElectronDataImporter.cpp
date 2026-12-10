@@ -28,13 +28,19 @@ namespace crater {
 namespace {
 
 // Walks up from the EXE looking for a legacy bibles.sqlite. Production layout
-// expects it under <exe>/legacy/; dev falls back to the electron repo's copy.
+// expects it under <exe>/legacy/ (Contents/Resources/legacy/ in a macOS
+// bundle); dev falls back to the electron repo's copy.
 QString findLegacyBibleDbPath()
 {
     QDir d(QCoreApplication::applicationDirPath());
     for (int hop = 0; hop < 8; ++hop) {
         const QString prod = d.absoluteFilePath(QStringLiteral("legacy/bibles.sqlite"));
         if (QFile::exists(prod)) return prod;
+
+        // macOS bundle: crater.app/Contents/Resources/legacy/, hit at hop 1
+        // (Contents/). See findStrongsDbPath in StrongsService.cpp.
+        const QString bundled = d.absoluteFilePath(QStringLiteral("Resources/legacy/bibles.sqlite"));
+        if (QFile::exists(bundled)) return bundled;
 
         const QString dev = d.absoluteFilePath(
             QStringLiteral("electron/src/assets/default/databases/bibles.sqlite"));
