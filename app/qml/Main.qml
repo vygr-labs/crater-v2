@@ -36,6 +36,32 @@ ApplicationWindow {
     // delegate to the OS — no manual WM behavior reimplementation needed.
     flags: Qt.Window | Qt.FramelessWindowHint
 
+    // ── macOS menu bar ──────────────────────────────────────────────────
+    // Since Qt 6.8 a MenuBar on macOS is the system menu bar: it takes no
+    // room in the window and Qt adds it beside the app menu (Hide, Quit).
+    // macOS only, since elsewhere a MenuBar is drawn inside the window and
+    // the title bar already carries these. Minimize has no ⌘M on purpose:
+    // Ctrl+M, which is ⌘M here, mutes live video and switches views in the
+    // song and schedule item editors, and a stray minimize in the middle of
+    // a service is worse than a missed habit.
+    menuBar: Qt.platform.os === "osx" ? macMenuBar.createObject(root) : null
+    Component {
+        id: macMenuBar
+        MenuBar {
+            Menu {
+                title: qsTr("Window")
+                MenuItem {
+                    text: qsTr("Minimize")
+                    onTriggered: WindowControls.minimize(root)
+                }
+                MenuItem {
+                    text: qsTr("Zoom")
+                    onTriggered: WindowControls.toggleMaximized(root)
+                }
+            }
+        }
+    }
+
     // Maximized on Windows, the console hangs past every screen edge by the
     // resize border Windows expects to draw (WindowChrome.cpp keeps the
     // caption style so maximize and restore animate). Inset the content by
