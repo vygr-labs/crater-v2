@@ -78,7 +78,11 @@ QT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 BUILD_DIR="$QT_ROOT/build-release"
 DIST_ROOT="$QT_ROOT/dist"
 APP_STAGE_DIR="$DIST_ROOT/Crater"           # the staging directory
-APP_BUNDLE="$APP_STAGE_DIR/crater.app"
+# Staged as "Crater.app" (the build makes crater.app) so Finder, the DMG and
+# /Applications show the capitalised name. APFS and HFS+ volumes are
+# case-insensitive by default, so dragging it over an existing crater.app
+# replaces it rather than adding a second copy.
+APP_BUNDLE="$APP_STAGE_DIR/Crater.app"
 PACKAGING_DIR="$QT_ROOT/packaging"
 
 # Bible DB: same fixed Release asset as the Windows driver. There is no
@@ -384,49 +388,55 @@ if [[ $SKIP_ZIP -eq 0 ]]; then
 fi
 
 # ── DMG ────────────────────────────────────────────────────────────────────
+# dmgbuild lays out the window (background, icon positions, size) by writing
+# the DMG's .DS_Store itself instead of scripting Finder, so it behaves the
+# same headless on CI. Layout: packaging/dmg/settings.py; artwork:
+# packaging/dmg/background.tiff (from packaging/dmg/make-background.py).
+# It's installed into a venv in the build dir, pinned, so local runs and CI
+# use the same version.
 if [[ $SKIP_DMG -eq 0 ]]; then
     DMG_NAME="Crater-$VERSION-macos.dmg"
     DMG_PATH="$DIST_ROOT/$DMG_NAME"
     rm -f "$DMG_PATH"
     step "Creating $DMG_NAME"
-    # hdiutil layout: assemble the bundle plus a symlink to /Applications
-    # in a staging dir, then create a UDZO (compressed) disk image of it.
-    # User opens the DMG, drags crater.app onto the /Applications symlink.
-    # If you ever want a custom background image + window layout, swap this
-    # block for create-dmg (https://github.com/create-dmg/create-dmg).
-    DMG_STAGE=$(mktemp -d)
-    trap 'rm -rf "$DMG_STAGE"' EXIT
-    # ditto rather than cp: it keeps symlinks and extended attributes
-    # exactly, and the verify below catches any copy that doesn't.
-    ditto "$APP_BUNDLE" "$DMG_STAGE/crater.app"
-    codesign --verify --deep --strict "$DMG_STAGE/crater.app"
-    ln -s /Applications "$DMG_STAGE/Applications"
-    # Defensively detach any pre-existing volume with the same name —
-    # otherwise hdiutil errors out with "Resource busy" on the second run
-    # within the same shell session.
+    DMGBUILD_VENV="$BUILD_DIR/dmgbuild-venv"
+    if [[ ! -x "$DMGBUILD_VENV/bin/dmgbuild" ]]; then
+        python3 -m venv "$DMGBUILD_VENV"
+        "$DMGBUILD_VENV/bin/pip" install --quiet 'dmgbuild==1.6.5'
+    fi
+    # A volume left mounted from an earlier run makes the build fail with
+    # "Resource busy".
     hdiutil detach "/Volumes/Crater $VERSION" -force >/dev/null 2>&1 || true
-    # Retry loop: hdiutil on GitHub Actions macOS runners intermittently
-    # fails with "Resource busy" — usually mdworker (Spotlight) or
-    # fseventsd briefly holding an fd in the staging tree. Backoff a few
-    # seconds and try again. Three attempts is enough in practice.
+    # Retry loop: hdiutil (which dmgbuild drives) on GitHub Actions macOS
+    # runners intermittently fails with "Resource busy", usually Spotlight
+    # or fseventsd briefly holding a file. Three attempts is enough.
     dmg_attempt=1
     while true; do
-        if hdiutil create \
-            -volname "Crater $VERSION" \
-            -srcfolder "$DMG_STAGE" \
-            -ov \
-            -format UDZO \
-            "$DMG_PATH"; then
+        if "$DMGBUILD_VENV/bin/dmgbuild" \
+            -s "$PACKAGING_DIR/dmg/settings.py" \
+            -D app="$APP_BUNDLE" \
+            -D background="$PACKAGING_DIR/dmg/background.tiff" \
+            "Crater $VERSION" "$DMG_PATH"; then
             break
         fi
         if (( dmg_attempt >= 3 )); then
-            echo "hdiutil create failed after $dmg_attempt attempts" >&2
+            echo "dmgbuild failed after $dmg_attempt attempts" >&2
             exit 1
         fi
-        warn "hdiutil create failed (attempt $dmg_attempt); retrying in 5s..."
+        warn "dmgbuild failed (attempt $dmg_attempt); retrying in 5s..."
         sleep 5
         dmg_attempt=$((dmg_attempt + 1))
     done
+    # Check the copy inside the image is still validly signed and stapled,
+    # i.e. what the user actually drags to Applications.
+    DMG_MOUNT=$(mktemp -d)
+    hdiutil attach -quiet -nobrowse -readonly -mountpoint "$DMG_MOUNT" "$DMG_PATH"
+    codesign --verify --deep --strict "$DMG_MOUNT/Crater.app"
+    if [[ -n "${APPLE_DEVELOPER_ID:-}" && $SKIP_NOTARIZE -eq 0 && ${#notary_auth[@]} -gt 0 ]]; then
+        xcrun stapler validate "$DMG_MOUNT/Crater.app"
+    fi
+    hdiutil detach -quiet "$DMG_MOUNT"
+    rmdir "$DMG_MOUNT"
     done_msg "$DMG_PATH"
 fi
 

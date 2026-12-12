@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Sign a finished crater.app, inside-out, as the LAST step before zipping.
+# Sign a finished Crater.app, inside-out, as the LAST step before zipping.
 #
-# Usage: macos-sign.sh <path/to/crater.app> [identity] [entitlements.plist]
+# Usage: macos-sign.sh <path/to/Crater.app> [identity] [entitlements.plist]
 #   identity      "Developer ID Application: Name (TEAMID)" from
 #                 `security find-identity -v -p codesigning`, or "-" (the
 #                 default) for an ad-hoc signature.
@@ -31,7 +31,7 @@
 
 set -euo pipefail
 
-APP="${1:?usage: macos-sign.sh <crater.app> [identity]}"
+APP="${1:?usage: macos-sign.sh <Crater.app> [identity]}"
 IDENTITY="${2:--}"
 ENTITLEMENTS="${3:-}"
 [[ -d "$APP/Contents/MacOS" ]] || { echo "Not an app bundle: $APP" >&2; exit 1; }
