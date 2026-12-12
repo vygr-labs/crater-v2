@@ -464,6 +464,19 @@ add_test(NAME easyworship_2009 COMMAND test_easyworship_2009)
 # Default can't be deleted (its folder is the app root), so reset is how it
 # starts over. Pins what a reset removes and what it must never touch: the
 # other profiles, profiles.json, the shared Bibles, logs and global settings.
+qt_add_executable(test_stage_settings
+    test_stage_settings.cpp
+)
+
+target_link_libraries(test_stage_settings PRIVATE
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Test
+    crater-core
+)
+
+add_test(NAME stage_settings COMMAND test_stage_settings)
+
 qt_add_executable(test_profile_reset
     test_profile_reset.cpp
 )

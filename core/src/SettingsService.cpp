@@ -58,7 +58,19 @@ QVariantMap stageDefaults()
     m.insert(QStringLiteral("showClock"), true);
     m.insert(QStringLiteral("showTimer"), true);
     m.insert(QStringLiteral("textScale"), 100);
+    // What the audience overlay (a countdown, a message) is showing, as a
+    // tag in the header, so the speaker knows what the room can see.
+    m.insert(QStringLiteral("showAudience"), true);
+    // "auto" follows the system's time format; "12h" or "24h" pin it.
+    m.insert(QStringLiteral("clockFormat"), QStringLiteral("auto"));
+    // How long before a countdown ends it turns amber. 0 never warns.
+    m.insert(QStringLiteral("warnMinutes"), 2);
     return m;
+}
+
+bool isNumber(int type)
+{
+    return type == QMetaType::Int || type == QMetaType::LongLong || type == QMetaType::Double;
 }
 
 QVariant stageValue(const QString& key, const QVariant& v)
@@ -66,9 +78,51 @@ QVariant stageValue(const QString& key, const QVariant& v)
     if (!stageDefaults().contains(key)) return {};
     const int type = v.typeId();
     if (key == QLatin1String("textScale")) {
-        if (type != QMetaType::Int && type != QMetaType::LongLong && type != QMetaType::Double)
-            return {};
+        if (!isNumber(type)) return {};
         return qBound(80, qRound(v.toDouble()), 140);
+    }
+    if (key == QLatin1String("warnMinutes")) {
+        if (!isNumber(type)) return {};
+        return qBound(0, qRound(v.toDouble()), 15);
+    }
+    if (key == QLatin1String("clockFormat")) {
+        const QString f = v.toString();
+        if (type != QMetaType::QString
+            || (f != QLatin1String("auto") && f != QLatin1String("12h") && f != QLatin1String("24h")))
+            return {};
+        return f;
+    }
+    if (type != QMetaType::Bool) return {};
+    return v.toBool();
+}
+
+// The audience overlay's look (LiveMessages): where it sits, what is behind
+// it, and the clock's format. Kept between sessions because it is set up
+// once for a room; what it shows is not, since a countdown left running
+// last Sunday means nothing this Sunday.
+QVariantMap overlayDefaults()
+{
+    QVariantMap m;
+    m.insert(QStringLiteral("position"),         QStringLiteral("center"));
+    m.insert(QStringLiteral("background"),       QStringLiteral("solid"));
+    m.insert(QStringLiteral("clock24h"),         false);
+    m.insert(QStringLiteral("clockShowSeconds"), false);
+    return m;
+}
+
+QVariant overlayValue(const QString& key, const QVariant& v)
+{
+    if (!overlayDefaults().contains(key)) return {};
+    const int type = v.typeId();
+    if (key == QLatin1String("position") || key == QLatin1String("background")) {
+        if (type != QMetaType::QString) return {};
+        const QString s = v.toString();
+        static const QStringList positions{QStringLiteral("top"), QStringLiteral("center"),
+                                           QStringLiteral("bottom")};
+        static const QStringList backgrounds{QStringLiteral("none"), QStringLiteral("dim"),
+                                             QStringLiteral("solid")};
+        const QStringList& allowed = key == QLatin1String("position") ? positions : backgrounds;
+        return allowed.contains(s) ? QVariant(s) : QVariant();
     }
     if (type != QMetaType::Bool) return {};
     return v.toBool();
@@ -81,7 +135,11 @@ struct SettingsService::Impl
     // Mirrors OutputService's QSettings instance — same organisation +
     // application names, so all of Crater's persisted state lives in one
     // registry hive on Windows / one config plist on macOS.
-    QSettings settings{QStringLiteral("Voyager Labs"), QStringLiteral("Crater")};
+    // profile::openGlobalSettings, not a QSettings of its own, so a test
+    // (QStandardPaths test mode) gets a scratch file instead of the real
+    // preferences of the machine it runs on.
+    std::unique_ptr<QSettings> globalStore = profile::openGlobalSettings();
+    QSettings& settings = *globalStore;
 
     // Content preferences follow the active profile (ARCHITECTURE.md §12.2).
     // For the Default profile this opens the same registry hive as
@@ -184,6 +242,8 @@ struct SettingsService::Impl
     QVariantMap consoleLayout;
     // Only the stage display keys the operator changed. See stageDefaults().
     QVariantMap stageDisplay;
+    // Likewise for the audience overlay's look. See overlayDefaults().
+    QVariantMap overlayStyle;
 
     void putConsoleLayout()
     {
@@ -247,6 +307,7 @@ struct SettingsService::Impl
     static constexpr const char* kGlobalSearchActions = "Settings/globalSearchActions";
     static constexpr const char* kConsoleLayout    = "Settings/consoleLayout";
     static constexpr const char* kStageDisplay     = "Settings/stageDisplay";
+    static constexpr const char* kOverlayStyle     = "Settings/overlayStyle";
 };
 
 SettingsService::SettingsService(QObject* parent)
@@ -342,6 +403,14 @@ SettingsService::SettingsService(QObject* parent)
         for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
             const QVariant v = stageValue(it.key(), it.value().toVariant());
             if (v.isValid()) m_impl->stageDisplay.insert(it.key(), v);
+        }
+    }
+    {
+        const QString raw = m_impl->get(Impl::kOverlayStyle).toString();
+        const QJsonObject obj = QJsonDocument::fromJson(raw.toUtf8()).object();
+        for (auto it = obj.constBegin(); it != obj.constEnd(); ++it) {
+            const QVariant v = overlayValue(it.key(), it.value().toVariant());
+            if (v.isValid()) m_impl->overlayStyle.insert(it.key(), v);
         }
     }
 }
@@ -894,6 +963,25 @@ void SettingsService::setStageDisplayValue(const QString& key, const QVariant& v
     const QJsonObject obj = QJsonObject::fromVariantMap(m_impl->stageDisplay);
     m_impl->put(Impl::kStageDisplay, QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)));
     emit stageDisplayChanged();
+}
+
+QVariantMap SettingsService::overlayStyle() const
+{
+    QVariantMap m = overlayDefaults();
+    for (auto it = m_impl->overlayStyle.constBegin(); it != m_impl->overlayStyle.constEnd(); ++it)
+        m.insert(it.key(), it.value());
+    return m;
+}
+
+void SettingsService::setOverlayStyleValue(const QString& key, const QVariant& value)
+{
+    const QVariant v = overlayValue(key, value);
+    if (!v.isValid()) return;
+    if (overlayStyle().value(key) == v) return;
+    m_impl->overlayStyle.insert(key, v);
+    const QJsonObject obj = QJsonObject::fromVariantMap(m_impl->overlayStyle);
+    m_impl->put(Impl::kOverlayStyle, QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)));
+    emit overlayStyleChanged();
 }
 
 }  // namespace crater
