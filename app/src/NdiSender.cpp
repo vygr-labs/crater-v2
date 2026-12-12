@@ -8,6 +8,7 @@
 #include "NdiService.h"
 
 #include <QByteArray>
+#include <QCoreApplication>
 #include <QDebug>
 #include <QImage>
 #include <QMetaObject>
@@ -21,6 +22,7 @@
 #include <QTimer>
 
 #include <atomic>
+#include <memory>
 #include <condition_variable>
 #include <mutex>
 #include <optional>
@@ -36,6 +38,16 @@ namespace {
 QString settingKey(const QString& outputId, const char* leaf)
 {
     return QStringLiteral("Ndi/%1/%2").arg(outputId, QLatin1String(leaf));
+}
+
+// Crater's machine-wide settings: the store SettingsService and
+// OutputService write ("Voyager Labs" / "Crater"). Named explicitly because a
+// bare QSettings() on macOS keys off the organisation DOMAIN and lands in a
+// different plist, where Settings > NDI's choices never arrive.
+std::unique_ptr<QSettings> craterSettings()
+{
+    return std::make_unique<QSettings>(QCoreApplication::organizationName(),
+                                       QCoreApplication::applicationName());
 }
 
 QString defaultStreamName(const QString& outputId)
@@ -135,11 +147,11 @@ NdiSender::NdiSender(const QString& outputId, NdiService* service)
     m_impl->outputId = outputId;
     m_impl->service  = service;
 
-    QSettings s;
-    m_impl->streamName = s.value(settingKey(outputId, "streamName"),
-                                 defaultStreamName(outputId)).toString();
-    m_impl->stillsOnly = s.value(settingKey(outputId, "stillsOnly"), false).toBool();
-    m_impl->included   = s.value(settingKey(outputId, "included"), true).toBool();
+    const auto s = craterSettings();
+    m_impl->streamName = s->value(settingKey(outputId, "streamName"),
+                                  defaultStreamName(outputId)).toString();
+    m_impl->stillsOnly = s->value(settingKey(outputId, "stillsOnly"), false).toBool();
+    m_impl->included   = s->value(settingKey(outputId, "included"), true).toBool();
 
     // Legacy capture timer — ~30 Hz. PreciseTimer because frame pacing
     // matters: drift here shows up as choppy playback in OBS.
@@ -176,7 +188,7 @@ void NdiSender::setStreamName(const QString& name)
     const QString trimmed = name.trimmed();
     if (trimmed.isEmpty() || m_impl->streamName == trimmed) return;
     m_impl->streamName = trimmed;
-    QSettings().setValue(settingKey(m_impl->outputId, "streamName"), trimmed);
+    craterSettings()->setValue(settingKey(m_impl->outputId, "streamName"), trimmed);
     emit streamNameChanged();
 
     // Renaming a live stream requires tearing down + recreating the sender.
@@ -192,13 +204,13 @@ void NdiSender::setStillsOnly(bool on)
 {
     if (m_impl->stillsOnly == on) return;
     m_impl->stillsOnly = on;
-    QSettings().setValue(settingKey(m_impl->outputId, "stillsOnly"), on);
+    craterSettings()->setValue(settingKey(m_impl->outputId, "stillsOnly"), on);
     // Takes effect at once: the scene drops (or regains) its motion on the
     // next tick, and the renderer switches cadence without a restart.
     if (m_impl->renderer) {
         m_impl->renderer->setStillsOnly(on);
-        const bool onDemand = on || QSettings()
-            .value(QStringLiteral("Settings/ndiOnDemand"), false).toBool();
+        const bool onDemand = on || craterSettings()
+            ->value(QStringLiteral("Settings/ndiOnDemand"), false).toBool();
         m_impl->renderer->setOnDemand(onDemand);
     }
     emit stillsOnlyChanged();
@@ -208,13 +220,13 @@ void NdiSender::setIncluded(bool on)
 {
     if (m_impl->included == on) return;
     m_impl->included = on;
-    QSettings().setValue(settingKey(m_impl->outputId, "included"), on);
+    craterSettings()->setValue(settingKey(m_impl->outputId, "included"), on);
     emit includedChanged();
 }
 
 void NdiSender::forgetSettings()
 {
-    QSettings().remove(QStringLiteral("Ndi/") + m_impl->outputId);
+    craterSettings()->remove(QStringLiteral("Ndi/") + m_impl->outputId);
 }
 
 void NdiSender::setSourceWindow(QQuickWindow* window) { m_impl->sourceWindow = window; }
@@ -254,11 +266,12 @@ bool NdiSender::start()
 
     const bool isBuiltin = m_impl->outputId == QStringLiteral("ndi");
 
-    // Decide capture path. Read the flags via QSettings directly so we
-    // don't take a hard dependency on SettingsService (which is a QML
-    // singleton, not a C++ one accessible here). Defaults match
+    // Decide capture path. Read the flags from Crater's settings store
+    // directly so we don't take a hard dependency on SettingsService (which
+    // is a QML singleton, not a C++ one accessible here). Defaults match
     // SettingsService's compiled-in ones.
-    QSettings settings;
+    const auto settingsStore = craterSettings();
+    QSettings& settings = *settingsStore;
     const bool wantHeadless = settings
         .value(QStringLiteral("Settings/useHeadlessNdi"), true).toBool();
     const bool onDemand = m_impl->stillsOnly || settings
@@ -284,7 +297,9 @@ bool NdiSender::start()
     // which only the headless renderer can draw.
     if (!useHeadless) {
         if (!isBuiltin) {
-            setDiagnostic(tr("This output needs the headless renderer (Settings > NDI > Rendering)."));
+            setDiagnostic(wantHeadless
+                ? tr("This output's renderer could not start on this computer's graphics.")
+                : tr("This output needs the headless renderer (Settings > NDI > Rendering)."));
             return false;
         }
         if (!m_impl->sourceWindow) {
