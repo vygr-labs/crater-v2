@@ -22,6 +22,13 @@ Item {
         sourceComponent: SettingsDialog { }
     }
 
+    // ── Update available (Main.qml opens it; see UpdatePromptDialog) ────
+    Loader {
+        anchors.fill: parent
+        active: AppState.activeModal === "updatePrompt"
+        sourceComponent: UpdatePromptDialog { }
+    }
+
     // ── Song editor ─────────────────────────────────────────────────────
     Loader {
         anchors.fill: parent

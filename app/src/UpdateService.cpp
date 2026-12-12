@@ -52,6 +52,19 @@ const QString kReleaseApi = QStringLiteral(
 const QString kReleasesPage =
     QStringLiteral("https://github.com/vygr-labs/crater-v2/releases/latest");
 
+// The fallback when the API refuses. GitHub lets an address make 60
+// anonymous API calls an hour, and a mobile carrier or a church's shared
+// connection puts thousands of machines behind one address, so for many
+// operators the API is out of calls nearly every time Crater asks. The
+// release page is not counted against that: it redirects to the latest
+// release's tag, and the files sit at fixed paths under that tag.
+//
+// "Latest" here is GitHub's most recent published release, which is not
+// always an app build (see kReleaseApi): a tag that isn't one is treated as
+// "learned nothing", never as "up to date".
+const QString kReleaseDownloads =
+    QStringLiteral("https://github.com/vygr-labs/crater-v2/releases/download/");
+
 // Generated over every artifact by the release workflow's publish job and
 // attached alongside them.
 const QString kChecksumsName = QStringLiteral("SHA256SUMS.txt");
@@ -206,6 +219,16 @@ void UpdateService::onCheckReply(QNetworkReply* reply, bool userInitiated)
     // every launch.
     rememberCheckTime();
 
+    // The API refused or failed, and not because a redirect left GitHub:
+    // ask the release page instead (see kReleaseDownloads).
+    if (reply->error() != QNetworkReply::NoError && m_pendingError.isEmpty()) {
+        qInfo().noquote()
+            << QStringLiteral("[update] release API failed (%1); asking the release page")
+                   .arg(reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt());
+        runPageCheck(userInitiated);
+        return;
+    }
+
     if (reply->error() != QNetworkReply::NoError) {
         // A background check that cannot reach the network is not worth
         // showing anyone — being offline is the normal resting state of a
@@ -255,6 +278,67 @@ void UpdateService::onCheckReply(QNetworkReply* reply, bool userInitiated)
         return;
     }
 
+    offerRelease(release);
+}
+
+// Asks github.com/<repo>/releases/latest where it redirects, which names the
+// latest release's tag, and describes that release the way the API would:
+// the files are at fixed paths under the tag. Notes are left empty; the
+// Updates section links to the release page instead.
+void UpdateService::runPageCheck(bool userInitiated)
+{
+    QNetworkReply* reply = get(QUrl(kReleasesPage), /*apiJson=*/false,
+                               /*followRedirects=*/false);
+    if (!reply) return;
+    setState(Checking);
+    connect(reply, &QNetworkReply::finished, this,
+            [this, reply, userInitiated] { onPageCheckReply(reply, userInitiated); });
+}
+
+void UpdateService::onPageCheckReply(QNetworkReply* reply, bool userInitiated)
+{
+    reply->deleteLater();
+
+    const QUrl target = reply->url().resolved(
+        reply->attribute(QNetworkRequest::RedirectionTargetAttribute).toUrl());
+    const QString prefix = QStringLiteral("/vygr-labs/crater-v2/releases/tag/");
+    const QString path   = target.path(QUrl::FullyDecoded);
+    const QString tag    = path.startsWith(prefix) ? path.mid(prefix.size()) : QString();
+
+    if (reply->error() != QNetworkReply::NoError || !isTrustedUrl(target)
+        || tag.contains(QLatin1Char('/')) || !isVersionTag(tag)) {
+        // Same rule as the API path: offline, or nothing that names an app
+        // build, says nothing in the background.
+        if (userInitiated)
+            fail(reply->error() != QNetworkReply::NoError
+                     ? tr("Could not reach the update server: %1").arg(reply->errorString())
+                     : tr("The update server sent a response Crater could not read."));
+        else
+            setState(Idle);
+        return;
+    }
+
+    const QString version = tag.startsWith(QLatin1Char('v')) ? tag.mid(1) : tag;
+    const QString base    = kReleaseDownloads + tag + QLatin1Char('/');
+    QJsonArray assets;
+    const QString platformAsset = platformAssetName(version);
+    if (!platformAsset.isEmpty())
+        assets.append(QJsonObject{
+            {QStringLiteral("name"), platformAsset},
+            {QStringLiteral("browser_download_url"), base + platformAsset}});
+    assets.append(QJsonObject{
+        {QStringLiteral("name"), kChecksumsName},
+        {QStringLiteral("browser_download_url"), base + kChecksumsName}});
+
+    offerRelease(QJsonObject{
+                     {QStringLiteral("tag_name"), tag},
+                     {QStringLiteral("html_url"), target.toString()},
+                     {QStringLiteral("assets"), assets}});
+}
+
+void UpdateService::offerRelease(const QJsonObject& release)
+{
+    const QString tag     = release.value(QStringLiteral("tag_name")).toString();
     const QString version = tag.startsWith(QLatin1Char('v')) ? tag.mid(1) : tag;
 
     if (!isNewerVersion(tag, versionString())) {
@@ -681,7 +765,7 @@ QNetworkAccessManager* UpdateService::net()
     return m_net;
 }
 
-QNetworkReply* UpdateService::get(const QUrl& url, bool apiJson)
+QNetworkReply* UpdateService::get(const QUrl& url, bool apiJson, bool followRedirects)
 {
     m_pendingError.clear();
 
@@ -699,7 +783,8 @@ QNetworkReply* UpdateService::get(const QUrl& url, bool apiJson)
         request.setRawHeader("X-GitHub-Api-Version", "2022-11-28");
     }
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
-                         QNetworkRequest::NoLessSafeRedirectPolicy);
+                         followRedirects ? QNetworkRequest::NoLessSafeRedirectPolicy
+                                         : QNetworkRequest::ManualRedirectPolicy);
     request.setTransferTimeout(kRequestTimeoutMs);
 
     QNetworkReply* reply = net()->get(request);

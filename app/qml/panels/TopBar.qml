@@ -142,26 +142,6 @@ Rectangle {
                 color: Theme.color.textSecondary
                 size: Theme.icon.md
             }
-            // Update indicator. A dot, not a badge or a toast: an update is
-            // never urgent, and the one thing this app must not do is put
-            // anything in front of an operator who is mid-service. It sits
-            // on the gear because that is where the Updates section lives,
-            // so the dot and its destination are the same click.
-            Rectangle {
-                width: 7
-                height: 7
-                radius: width / 2
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.rightMargin: -2
-                anchors.topMargin: -2
-                color: Theme.color.brand
-                border.color: Theme.color.elevated
-                border.width: 1
-                visible: UpdateService.state === UpdateService.UpdateAvailable
-                      || UpdateService.state === UpdateService.ReadyToInstall
-            }
-
             MouseArea {
                 id: settingsMa
                 anchors.fill: parent
@@ -363,6 +343,60 @@ Rectangle {
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: NdiService.blank = !NdiService.blank
+            }
+        }
+
+        // Update chip: a newer Crater is out. Replaced a 7 px dot on the
+        // settings gear that nobody noticed. A labelled button, not a
+        // toast: it sits in the bar and puts nothing in front of an
+        // operator mid-service (the one-off prompt is Main.qml's, and only
+        // when nothing is live). Last in the cluster so its appearing
+        // never moves a control an operator already reaches for.
+        Rectangle {
+            id: updateChip
+            readonly property bool _ready: UpdateService.state === UpdateService.ReadyToInstall
+            visible: UpdateService.availableVersion !== ""
+                     && UpdateService.state !== UpdateService.UpToDate
+            anchors.verticalCenter: parent.verticalCenter
+            height: Theme.d(34)
+            width: updateRow.implicitWidth + Theme.space.md * 2
+            color: updateMa.containsMouse ? Theme.color.overlay : "transparent"
+            border.color: Theme.color.brand
+            border.width: 1
+            Behavior on color { ColorAnimation { duration: Theme.motion.instant } }
+
+            Row {
+                id: updateRow
+                anchors.centerIn: parent
+                spacing: Theme.space.sm
+
+                AppIcon {
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: "download"
+                    color: Theme.color.brand
+                    size: Theme.icon.sm
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: updateChip._ready
+                          ? qsTr("Install %1").arg(UpdateService.availableVersion)
+                          : qsTr("Update to %1").arg(UpdateService.availableVersion)
+                    color: Theme.color.textPrimary
+                    font.family: Theme.font.family
+                    font.pixelSize: Theme.font.smallSize
+                    font.weight: Theme.font.weightMedium
+                }
+            }
+
+            MouseArea {
+                id: updateMa
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    AppState.settingsSection = "updates"
+                    AppState.openModal("settings", {})
+                }
             }
         }
 

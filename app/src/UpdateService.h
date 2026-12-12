@@ -13,6 +13,7 @@
 
 QT_BEGIN_NAMESPACE
 class QFile;
+class QJsonObject;
 class QNetworkAccessManager;
 class QNetworkReply;
 QT_END_NAMESPACE
@@ -164,6 +165,9 @@ signals:
 private:
     void runCheck(bool userInitiated);
     void onCheckReply(QNetworkReply* reply, bool userInitiated);
+    void runPageCheck(bool userInitiated);
+    void onPageCheckReply(QNetworkReply* reply, bool userInitiated);
+    void offerRelease(const QJsonObject& release);
     void fetchChecksums();
     void startAssetDownload();
     void finishDownload();
@@ -176,7 +180,9 @@ private:
     QNetworkAccessManager* net();
     // `apiJson` adds the GitHub REST headers. Off for asset downloads,
     // which go through plain github.com URLs where they mean nothing.
-    QNetworkReply*         get(const QUrl& url, bool apiJson = false);
+    // `followRedirects` off hands back the first redirect unfollowed.
+    QNetworkReply*         get(const QUrl& url, bool apiJson = false,
+                               bool followRedirects = true);
 
     QString m_availableVersion;
     QString m_releaseNotes;

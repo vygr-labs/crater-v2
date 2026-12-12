@@ -908,6 +908,23 @@ ApplicationWindow {
         function onOutputsChanged() { root._refreshOutputWindowIds() }
     }
 
+    // Update prompt. Once per launch, at the moment the background check
+    // finds a newer Crater, and only if nothing is live and no dialog is
+    // open. It never waits for those to clear and pops up later, because the
+    // gap between two songs looks just like that. Missed, the top bar's
+    // update button still says so.
+    property bool _updatePrompted: false
+    Connections {
+        target: UpdateService
+        function onStateChanged() {
+            if (UpdateService.state !== UpdateService.UpdateAvailable) return
+            if (root._updatePrompted) return
+            root._updatePrompted = true
+            if (AppState.liveIsActive || AppState.activeModal !== "") return
+            AppState.openModal("updatePrompt", {})
+        }
+    }
+
     Instantiator {
         model: root._outputWindowIds
         delegate: OutputWindow { outputId: modelData }
