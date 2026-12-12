@@ -314,8 +314,22 @@ service:
 3. If lower: backup the DB to `<name>.backup-pre-v<n>.sqlite`, then run
    each missing migration in a single transaction.
 4. If equal: proceed.
-5. If higher (user downgraded the app): refuse to open, prompt user to
-   restore from backup.
+5. If higher (the data was upgraded by a newer Crater: a rollback, two
+   versions side by side, a test build): see below.
+
+**Newer data.** Each database keeps a record in a `crater_meta` table: the
+oldest schema that can still read it, and the Crater version that upgraded
+it. A migration that only adds things older builds never look at says so
+with a `-- compat: older-versions-can-read` line, and the oldest reader is
+the newest migration *without* that line. A build meeting newer data opens
+it unchanged if it is at least that oldest reader. Otherwise, before any
+database is touched, the startup prompt names the version that saved it and
+offers its download, or the backup from step 3 that this build can open.
+Restoring renames the newer database aside (with its `-wal`) to
+`<name>.newer-v<n>-<time>.sqlite` rather than deleting it, and checks the
+copy before keeping it. Data with no record is refused: nothing says it is
+safe. When unsure whether a migration is safe for older builds, leave the
+line out; a wrong mark costs someone their data.
 
 Migrations are forward-only. We never write a "down" migration — they're
 a debugging trap that almost never works correctly.

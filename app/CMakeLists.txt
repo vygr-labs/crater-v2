@@ -13,6 +13,8 @@ qt_add_executable(crater
     src/GraphicsStatus.cpp
     src/GraphicsStatus.h
     src/LogReportService.cpp
+    src/NewerDataDialog.cpp
+    src/NewerDataDialog.h
     src/LogReportService.h
     src/SingleInstance.cpp
     src/SingleInstance.h

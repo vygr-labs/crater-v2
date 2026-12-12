@@ -512,3 +512,18 @@ target_link_libraries(test_screen_match PRIVATE
 )
 
 add_test(NAME screen_match COMMAND test_screen_match)
+
+# Data from a newer Crater: the compatibility record, the refusal, and
+# restoring the copy kept before an upgrade, through the real migrations.
+qt_add_executable(test_schema_compat
+    test_schema_compat.cpp
+)
+target_link_libraries(test_schema_compat PRIVATE
+    Qt6::Core
+    Qt6::Test
+    crater-core
+)
+target_include_directories(test_schema_compat PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+add_test(NAME schema_compat COMMAND test_schema_compat)

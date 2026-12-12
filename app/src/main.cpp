@@ -50,6 +50,7 @@
 #include "UsageService.h"
 #include "MediaPlaybackService.h"
 #include "MediaTransport.h"
+#include "NewerDataDialog.h"
 #include "NdiService.h"
 #include "PdfPageImageProvider.h"
 #include "ProjectionLayering.h"
@@ -400,17 +401,38 @@ int main(int argc, char* argv[])
     // Each DB is created on demand inside the active profile's folder
     // (AppDataLocation for the Default profile); migrations are idempotent
     // so this is safe to call every launch.
-    try {
-        crater::runAllMigrations();
-    } catch (const std::exception& e) {
-        qCritical().noquote() << "Migration failed:" << e.what();
-        crater::startup::markExit("database setup failed");
-        splash->close();
-        QMessageBox::critical(nullptr, QObject::tr("Crater can't start"),
-            QObject::tr("Crater could not set up its database:\n\n%1\n\n"
-                        "A report will be sent to the Crater team the next time Crater opens.")
-                .arg(QString::fromLocal8Bit(e.what())));
-        return -1;
+    // Data a newer Crater upgraded (a rollback, two versions side by side)
+    // gets its own prompt: what to install, or the copy kept before that
+    // upgrade. Choosing the copy puts it in place and runs the migrations
+    // again on it.
+    for (;;) {
+        try {
+            crater::runAllMigrations();
+            break;
+        } catch (const crater::NewerDataError& e) {
+            for (const crater::NewerData& d : e.databases())
+                qCritical().noquote() << "Data newer than this build:" << d.name << "at v"
+                                      << d.dataVersion << "(this build knows v" << d.knownVersion
+                                      << "), saved by" << (d.savedBy.isEmpty() ? QStringLiteral("?") : d.savedBy)
+                                      << "backup:" << (d.backupPath.isEmpty() ? QStringLiteral("none") : d.backupPath);
+            splash->hide();
+            if (crater::showNewerDataDialog(e.databases()) != crater::NewerDataChoice::Restored) {
+                crater::startup::markExit("data from a newer version");
+                return 0;
+            }
+            splash->show();
+            splash->repaint();
+            QCoreApplication::processEvents();
+        } catch (const std::exception& e) {
+            qCritical().noquote() << "Migration failed:" << e.what();
+            crater::startup::markExit("database setup failed");
+            splash->close();
+            QMessageBox::critical(nullptr, QObject::tr("Crater can't start"),
+                QObject::tr("Crater could not set up its database:\n\n%1\n\n"
+                            "A report will be sent to the Crater team the next time Crater opens.")
+                    .arg(QString::fromLocal8Bit(e.what())));
+            return -1;
+        }
     }
     crater::startup::mark("migrations done");
     qInfo().noquote() << "[startup] schema migrations done: +"
