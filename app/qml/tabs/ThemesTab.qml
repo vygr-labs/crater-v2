@@ -610,6 +610,14 @@ Item {
             // the primary/audience theme, so there's no separate primary pin.
             readonly property bool _isActiveDefault:
                 root._defaultIds[modelData.kind] === modelData.id
+            // What the audience actually gets: a per-output "primary" pin
+            // (left over from earlier builds) beats the default, so the
+            // badge and the menu tick follow the pin while there is one.
+            readonly property bool _onPrimary: {
+                _outputsRev
+                const pin = OutputService.themeIdFor("primary", modelData.kind)
+                return pin ? pin === modelData.id : _isActiveDefault
+            }
             readonly property bool _isNdi: {
                 _outputsRev
                 return OutputService.themeIdFor("ndi", modelData.kind) === modelData.id
@@ -823,7 +831,7 @@ Item {
                     // schedule's live row glow — "PRIMARY" and "LIVE" should
                     // read as the same idea at a glance.
                     Rectangle {
-                        visible: tileRoot._isActiveDefault
+                        visible: tileRoot._onPrimary
                         width: primaryLabel.implicitWidth + Theme.space.sm * 2
                         height: 16
                         radius: 2
@@ -951,7 +959,8 @@ Item {
                           } },
                         // One parent row that opens a hover-flyout of the
                         // outputs, each ticked when this theme is set for it;
-                        // picking a ticked one unsets it.
+                        // picking a ticked one unsets it (except Primary,
+                        // which always has a theme: see its row).
                         // "Primary HDMI" IS the default: it writes the per-kind
                         // default (ThemeService.setDefaultFor), which is what
                         // resolveItemTheme falls back to for the primary/audience
@@ -967,16 +976,19 @@ Item {
                           submenu: [
                               { label: qsTr("Primary HDMI"),
                                 iconName: "monitor",
-                                checked: tileRoot._isActiveDefault,
+                                checked: tileRoot._onPrimary,
+                                // Primary always wears some theme of each
+                                // kind, so this row only ever sets: the way
+                                // off it is picking another theme.
                                 action: () => {
+                                    if (tileRoot._onPrimary) return
                                     // The default owns the primary output now,
                                     // so retire any per-output primary pin first
                                     // — otherwise a pin set in an earlier build
                                     // (resolution tier 2) would shadow the
                                     // default (tier 3) we set here.
                                     OutputService.setThemeIdFor("primary", modelData.kind, 0)
-                                    ThemeService.setDefaultFor(modelData.kind,
-                                        tileRoot._isActiveDefault ? 0 : modelData.id)
+                                    ThemeService.setDefaultFor(modelData.kind, modelData.id)
                                 } },
                               { label: qsTr("NDI Broadcast"),
                                 iconName: "radio",

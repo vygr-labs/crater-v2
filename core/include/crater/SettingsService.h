@@ -74,7 +74,7 @@ private:
     // separately, and the projection window can fully Window.Hidden when
     // the operator closes it. Dual mode costs one extra scene-graph
     // evaluation per frame; single mode is free. ThemesTab gates the
-    // "Set for NDI" menu item on this, and AppState.resolveItemTheme only
+    // "Set as default > NDI Broadcast" menu item on this, and AppState.resolveItemTheme only
     // consults the NDI binding's theme slots when dual is active.
     Q_PROPERTY(QString outputMode         READ outputMode         WRITE setOutputMode         NOTIFY outputModeChanged)
     // Whether the projection window claims a taskbar button + Alt-Tab slot.
