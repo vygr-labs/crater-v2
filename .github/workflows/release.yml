@@ -103,6 +103,9 @@ jobs:
     name: Build macOS
     needs: version
     uses: ./.github/workflows/release-build-macos.yml
+    # Reusable workflows get no secrets unless passed: these carry the
+    # Developer ID certificate and notarization login.
+    secrets: inherit
     with:
       version: ${{ needs.version.outputs.version }}
 

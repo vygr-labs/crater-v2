@@ -19,6 +19,15 @@
 #   --skip-build             Skip cmake configure + build (iterate on packaging).
 #   --skip-dmg               Skip the .dmg step; produce .zip only.
 #   --skip-zip               Skip the .zip step; produce .dmg only.
+#   --skip-notarize          Sign but don't notarize (faster local iteration).
+#
+# Signing / notarization (env):
+#   APPLE_DEVELOPER_ID       "Developer ID Application: Name (TEAMID)". Unset
+#                            means an ad-hoc signature and no notarization.
+#   NOTARY_PROFILE           notarytool keychain profile (local machines;
+#                            create with `xcrun notarytool store-credentials`).
+#   APPLE_ID, APPLE_TEAM_ID, APPLE_APP_PASSWORD
+#                            Notarization login when there's no profile (CI).
 #   --clean                  Wipe build-release/ and dist/ before starting.
 
 set -euo pipefail
@@ -41,6 +50,7 @@ VERSION_OVERRIDE=''
 SKIP_BUILD=0
 SKIP_DMG=0
 SKIP_ZIP=0
+SKIP_NOTARIZE=0
 CLEAN=0
 
 while [[ $# -gt 0 ]]; do
@@ -51,9 +61,10 @@ while [[ $# -gt 0 ]]; do
         --skip-build) SKIP_BUILD=1; shift ;;
         --skip-dmg)   SKIP_DMG=1; shift ;;
         --skip-zip)   SKIP_ZIP=1; shift ;;
+        --skip-notarize) SKIP_NOTARIZE=1; shift ;;
         --clean)      CLEAN=1; shift ;;
         -h|--help)
-            sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'
             exit 0 ;;
         *) echo "Unknown arg: $1" >&2; exit 2 ;;
     esac
@@ -236,14 +247,12 @@ fi
 
 # ── Stage Bible DB ─────────────────────────────────────────────────────────
 # Importer (core/src/import/ElectronDataImporter.cpp) walks up from the exe
-# looking for legacy/bibles.sqlite. On macOS the exe is at
-#   crater.app/Contents/MacOS/crater
-# so we stage at
-#   crater.app/Contents/MacOS/legacy/bibles.sqlite
-# which is the hop-0 hit. Not strictly idiomatic macOS layout (data usually
-# lives in Contents/Resources/), but it matches the Windows behavior the
-# importer is written for. Revisit when the importer learns about
-# Contents/Resources/.
+# (crater.app/Contents/MacOS/crater) and checks Resources/legacy/ at each
+# hop, so this is found at hop 1:
+#   crater.app/Contents/Resources/legacy/bibles.sqlite
+# It must NOT go in Contents/MacOS/ like the Windows layout: that folder may
+# only hold code, and data there breaks the bundle signature (the "Crater is
+# damaged" reports). scripts/macos-sign.sh refuses to sign such a bundle.
 step 'Staging Bible database'
 if [[ ! -f "$BIBLE_DB_PATH" ]]; then
     step "Downloading bibles.sqlite from $BIBLE_DB_URL"
@@ -257,7 +266,7 @@ if [[ "$ACTUAL_SHA" != "$BIBLE_DB_SHA256" ]]; then
     echo "bibles.sqlite SHA-256 mismatch. Expected $BIBLE_DB_SHA256, got $ACTUAL_SHA. The cached/downloaded file has been removed; rerun to refetch." >&2
     exit 1
 fi
-LEGACY_DIR="$APP_BUNDLE/Contents/MacOS/legacy"
+LEGACY_DIR="$APP_BUNDLE/Contents/Resources/legacy"
 mkdir -p "$LEGACY_DIR"
 cp "$BIBLE_DB_PATH" "$LEGACY_DIR/bibles.sqlite"
 done_msg "bibles.sqlite staged to $LEGACY_DIR"
@@ -295,28 +304,68 @@ done
 done_msg "Strong's databases staged to $LEGACY_DIR"
 
 # ── Codesign ───────────────────────────────────────────────────────────────
-# Signing runs last, after every file has been staged into the bundle.
-# macdeployqt rewrites the binaries and the steps above add databases and
-# licenses, so any signature from before this point no longer matches the
-# bundle. A downloaded app in that state is reported by macOS 15 as
-# "damaged and can't be opened", with no way past it in the UI.
-#
-# If APPLE_DEVELOPER_ID is set (full identity string from `security
-# find-identity -v -p codesigning`, e.g. "Developer ID Application: Acme
-# (ABCD1234)"), the bundle gets a Developer ID signature. Otherwise it is
-# signed ad hoc. That doesn't pass Gatekeeper, but the operator gets "Open
-# Anyway" in System Settings > Privacy & Security instead of a dead end.
-# Notarization (xcrun notarytool submit) is still left out on purpose.
-if [[ -n "${APPLE_DEVELOPER_ID:-}" ]]; then
-    step "Codesigning with identity: $APPLE_DEVELOPER_ID"
-    codesign --force --deep --options runtime --timestamp \
-        --sign "$APPLE_DEVELOPER_ID" "$APP_BUNDLE"
-else
-    warn 'APPLE_DEVELOPER_ID not set, signing ad hoc. Users will need Open Anyway in Privacy & Security on first launch.'
-    step 'Codesigning ad hoc'
-    codesign --force --deep --sign - "$APP_BUNDLE"
+# Always the LAST change to the bundle besides the notarization staple:
+# anything copied in after this breaks the seal, and a quarantined app with a
+# broken seal on Apple Silicon shows "Crater is damaged and can't be opened"
+# with no way past it. Without APPLE_DEVELOPER_ID the bundle is signed
+# ad-hoc, and users get the "Apple could not verify" prompt and Privacy &
+# Security > Open Anyway on first launch.
+if [[ -z "${APPLE_DEVELOPER_ID:-}" ]]; then
+    warn 'APPLE_DEVELOPER_ID not set — signing ad-hoc. Users will need Open Anyway on first launch.'
 fi
-# A bundle that fails this would show up as "damaged" on the user's Mac.
+bash "$SCRIPT_DIR/macos-sign.sh" "$APP_BUNDLE" "${APPLE_DEVELOPER_ID:--}" \
+    "$PACKAGING_DIR/crater.entitlements"
+
+# ── Notarize + staple ──────────────────────────────────────────────────────
+# Apple scans the signed app and issues a ticket; stapling writes the ticket
+# into the bundle so Gatekeeper accepts it offline, with no Open Anyway step.
+# Runs before the ZIP/DMG so both carry the stapled app.
+notary_auth=()
+if [[ -n "${NOTARY_PROFILE:-}" ]]; then
+    notary_auth=(--keychain-profile "$NOTARY_PROFILE")
+elif [[ -n "${APPLE_ID:-}" && -n "${APPLE_TEAM_ID:-}" && -n "${APPLE_APP_PASSWORD:-}" ]]; then
+    notary_auth=(--apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD")
+fi
+if [[ -z "${APPLE_DEVELOPER_ID:-}" ]]; then
+    : # ad-hoc: nothing to notarize
+elif [[ $SKIP_NOTARIZE -eq 1 ]]; then
+    warn '--skip-notarize: the bundle is signed but not notarized.'
+elif [[ ${#notary_auth[@]} -eq 0 ]]; then
+    warn 'No NOTARY_PROFILE or APPLE_ID/APPLE_TEAM_ID/APPLE_APP_PASSWORD — signed but not notarized.'
+else
+    step "Notarizing (usually a few minutes; a new account's first ones can take much longer)"
+    NOTARY_ZIP="$DIST_ROOT/.notarize-crater.zip"
+    rm -f "$NOTARY_ZIP"
+    ditto -c -k --keepParent "$APP_BUNDLE" "$NOTARY_ZIP"
+    NOTARY_OUT=$(xcrun notarytool submit "$NOTARY_ZIP" "${notary_auth[@]}" \
+        --wait --timeout 45m --output-format json) || true
+    rm -f "$NOTARY_ZIP"
+    NOTARY_ID=$(printf '%s' "$NOTARY_OUT" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)
+    NOTARY_STATUS=$(printf '%s' "$NOTARY_OUT" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)
+    if [[ "$NOTARY_STATUS" != "Accepted" ]]; then
+        echo "Notarization failed (status: ${NOTARY_STATUS:-none}). notarytool said:" >&2
+        printf '%s\n' "$NOTARY_OUT" >&2
+        # Apple's log names the exact files and reasons it rejected.
+        [[ -n "$NOTARY_ID" ]] && xcrun notarytool log "$NOTARY_ID" "${notary_auth[@]}" >&2 || true
+        exit 1
+    fi
+    done_msg "Accepted (submission $NOTARY_ID)"
+    # The ticket can take a little while to reach Apple's lookup service
+    # after Accepted; stapling at once then fails with error 65.
+    for attempt in 1 2 3 4 5; do
+        if xcrun stapler staple "$APP_BUNDLE"; then break; fi
+        if (( attempt == 5 )); then
+            echo "Stapling failed after $attempt attempts" >&2
+            exit 1
+        fi
+        warn "stapler failed (attempt $attempt); retrying in 30s..."
+        sleep 30
+    done
+    xcrun stapler validate "$APP_BUNDLE"
+    spctl --assess --type execute -vv "$APP_BUNDLE"
+fi
+# Again after stapling. A bundle that fails this would show up as "damaged"
+# on the user's Mac.
 codesign --verify --deep --strict --verbose=2 "$APP_BUNDLE"
 done_msg 'Signature verified'
 
@@ -347,9 +396,8 @@ if [[ $SKIP_DMG -eq 0 ]]; then
     # block for create-dmg (https://github.com/create-dmg/create-dmg).
     DMG_STAGE=$(mktemp -d)
     trap 'rm -rf "$DMG_STAGE"' EXIT
-    # ditto rather than cp: codesign keeps the signatures of the databases
-    # in Contents/MacOS/legacy as extended attributes, and a copy that drops
-    # them leaves the DMG's app reading as damaged.
+    # ditto rather than cp: it keeps symlinks and extended attributes
+    # exactly, and the verify below catches any copy that doesn't.
     ditto "$APP_BUNDLE" "$DMG_STAGE/crater.app"
     codesign --verify --deep --strict "$DMG_STAGE/crater.app"
     ln -s /Applications "$DMG_STAGE/Applications"

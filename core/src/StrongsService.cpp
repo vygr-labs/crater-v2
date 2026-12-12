@@ -22,7 +22,8 @@ namespace {
 
 // Walks up from the EXE looking for a shipped read-only Strong's DB. Production
 // layout expects it under <exe>/legacy/ alongside bibles.sqlite (see
-// ElectronDataImporter); dev falls back to the electron repo's seed copy.
+// ElectronDataImporter), or Contents/Resources/legacy/ in a macOS bundle;
+// dev falls back to the electron repo's seed copy.
 // Returns empty when nothing is found — the service then reports the DB
 // unavailable instead of crashing.
 QString findStrongsDbPath(const QString& fileName)
@@ -31,6 +32,12 @@ QString findStrongsDbPath(const QString& fileName)
     for (int hop = 0; hop < 8; ++hop) {
         const QString prod = d.absoluteFilePath(QStringLiteral("legacy/") + fileName);
         if (QFile::exists(prod)) return prod;
+
+        // macOS bundle: crater.app/Contents/Resources/legacy/, hit at hop 1
+        // (Contents/). Contents/MacOS/ may only hold signed code, so the
+        // Windows-style <exe>/legacy/ layout breaks the bundle signature.
+        const QString bundled = d.absoluteFilePath(QStringLiteral("Resources/legacy/") + fileName);
+        if (QFile::exists(bundled)) return bundled;
 
         const QString dev = d.absoluteFilePath(
             QStringLiteral("electron/src/assets/default/databases/") + fileName);
