@@ -48,8 +48,10 @@ void installNativeWindowChrome(QQuickWindow* window);
 // window also reopens the way it was left (maximized or not), and every
 // later move, resize or snap is saved under Window/ in QSettings.
 //
-// Call once, after installNativeWindowChrome. No-op off Windows: macOS and
-// Linux window managers keep their own restore size for a maximized window.
+// Call once, after installNativeWindowChrome. On macOS the console opens
+// windowed instead, at 85% of the visible part of its screen (menu bar and
+// Dock excluded), centred. No-op on Linux: its window managers keep their
+// own restore size for a maximized window.
 void restoreWindowPlacement(QQuickWindow* window);
 
 // The title bar's maximize / restore button, as the QML singleton
@@ -60,8 +62,9 @@ void restoreWindowPlacement(QQuickWindow* window);
 // Win+Up or from restoreWindowPlacement, made the window flash on the first
 // click. This asks Windows instead, the same path Win+Up and a double-click
 // on a native caption take. Qt follows along through WM_SIZE, so
-// Window.visibility in QML stays right. Elsewhere it is plain
-// showMaximized() / showNormal().
+// Window.visibility in QML stays right. On macOS it zooms to the visible
+// part of the screen and back, like a native window's green button. On
+// Linux it is plain showMaximized() / showNormal().
 class WindowControls : public QObject
 {
     Q_OBJECT

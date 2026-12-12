@@ -24,8 +24,10 @@ ApplicationWindow {
     // Open maximized on first show. On Windows, main.cpp then hands the
     // window its real restore size and reopens it the way it was left
     // (WindowChrome.h, restoreWindowPlacement). `width`/`height` above are
-    // only the restore size on the other platforms.
-    visibility: Window.Maximized
+    // only the restore size on Linux. Not on macOS, where Mac apps open as
+    // a window rather than filling the screen: restoreWindowPlacement sizes
+    // it to most of the visible part of the screen.
+    visibility: Qt.platform.os === "osx" ? Window.Windowed : Window.Maximized
     title: qsTr("Crater")
     color: Theme.color.canvas
 

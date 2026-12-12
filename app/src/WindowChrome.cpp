@@ -5,6 +5,9 @@
 
 #include <QGuiApplication>
 #include <QQuickWindow>
+#include <QRect>
+#include <QScreen>
+#include <QVariant>
 
 #ifdef Q_OS_WIN
 
@@ -235,6 +238,19 @@ void crater::restoreWindowPlacement(QQuickWindow* window)
     timer->setInterval(500);
     QObject::connect(timer, &QTimer::timeout, window, [hwnd] { savePlacement(hwnd); });
     g_filter->setSaveTimer(timer);
+#elif defined(Q_OS_MACOS)
+    // Main.qml opens the console windowed here, as Mac apps open. Give it
+    // 85% of the visible part of its screen (menu bar and Dock excluded
+    // when they are not set to hide), centred, never under the console's
+    // minimum size and never past the visible area.
+    if (!window) return;
+    QScreen* screen = window->screen();
+    if (!screen) return;
+    const QRect area = screen->availableGeometry();
+    const int w = qMin(area.width(),  qMax(int(area.width()  * 0.85), window->minimumWidth()));
+    const int h = qMin(area.height(), qMax(int(area.height() * 0.85), window->minimumHeight()));
+    window->setGeometry(area.left() + (area.width() - w) / 2,
+                        area.top() + (area.height() - h) / 2, w, h);
 #else
     Q_UNUSED(window)
 #endif
@@ -257,6 +273,25 @@ void crater::WindowControls::toggleMaximized(QWindow* window)
         }
         // Maximized by Qt's own stretch, because restoreWindowPlacement did
         // not get to swap it for a real maximize. Only Qt can undo that.
+    }
+#elif defined(Q_OS_MACOS)
+    // Zoom to the visible part of the screen, the area a native window's
+    // green button fills, rather than leaving it to showMaximized() on a
+    // frameless window. Pressed again, it goes back to the size it had
+    // before.
+    if (!qtMaximized) {
+        if (QScreen* screen = window->screen()) {
+            static const char kRestoreRect[] = "_craterRestoreRect";
+            const QRect area = screen->availableGeometry();
+            const QRect saved = window->property(kRestoreRect).toRect();
+            if (window->geometry() == area && saved.isValid()) {
+                window->setGeometry(saved);
+            } else {
+                window->setProperty(kRestoreRect, window->geometry());
+                window->setGeometry(area);
+            }
+            return;
+        }
     }
 #endif
     if (qtMaximized) window->showNormal();
