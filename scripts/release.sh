@@ -313,7 +313,7 @@ done_msg "Strong's databases staged to $LEGACY_DIR"
 if [[ -z "${APPLE_DEVELOPER_ID:-}" ]]; then
     warn 'APPLE_DEVELOPER_ID not set — signing ad-hoc. Users will need Open Anyway on first launch.'
 fi
-"$SCRIPT_DIR/macos-sign.sh" "$APP_BUNDLE" "${APPLE_DEVELOPER_ID:--}" \
+bash "$SCRIPT_DIR/macos-sign.sh" "$APP_BUNDLE" "${APPLE_DEVELOPER_ID:--}" \
     "$PACKAGING_DIR/crater.entitlements"
 
 # ── Notarize + staple ──────────────────────────────────────────────────────
@@ -338,7 +338,7 @@ else
     rm -f "$NOTARY_ZIP"
     ditto -c -k --keepParent "$APP_BUNDLE" "$NOTARY_ZIP"
     NOTARY_OUT=$(xcrun notarytool submit "$NOTARY_ZIP" "${notary_auth[@]}" \
-        --wait --timeout 90m --output-format json) || true
+        --wait --timeout 45m --output-format json) || true
     rm -f "$NOTARY_ZIP"
     NOTARY_ID=$(printf '%s' "$NOTARY_OUT" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || true)
     NOTARY_STATUS=$(printf '%s' "$NOTARY_OUT" | /usr/bin/python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)
@@ -350,7 +350,17 @@ else
         exit 1
     fi
     done_msg "Accepted (submission $NOTARY_ID)"
-    xcrun stapler staple "$APP_BUNDLE"
+    # The ticket can take a little while to reach Apple's lookup service
+    # after Accepted; stapling at once then fails with error 65.
+    for attempt in 1 2 3 4 5; do
+        if xcrun stapler staple "$APP_BUNDLE"; then break; fi
+        if (( attempt == 5 )); then
+            echo "Stapling failed after $attempt attempts" >&2
+            exit 1
+        fi
+        warn "stapler failed (attempt $attempt); retrying in 30s..."
+        sleep 30
+    done
     xcrun stapler validate "$APP_BUNDLE"
     spctl --assess --type execute -vv "$APP_BUNDLE"
 fi

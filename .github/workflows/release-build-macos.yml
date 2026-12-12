@@ -32,7 +32,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version label for this debug build (e.g. 0.6.0-test)'
+        description: 'Plain X.Y.Z for this debug build (e.g. 0.6.0); CMake rejects suffixes like -test'
         type: string
         required: true
 
