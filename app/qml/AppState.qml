@@ -2852,6 +2852,40 @@ QtObject {
     readonly property bool consoleShortcutsActive:
         activeModal === "" && workspaceMode === ""
 
+    // Shortcut text the way the operator's keyboard spells it. Labels in
+    // app/qml are written once, PC style ("Ctrl+Shift+S"), because that is
+    // also how the Shortcut {} blocks spell them. On macOS Qt binds "Ctrl"
+    // to Command, so the label has to say ⌘ or it names a key that does
+    // something else. Modifiers come out in Apple's order (⌃⌥⇧⌘) with no
+    // separators: "Ctrl+Shift+S" -> "⇧⌘S". Two exceptions follow the
+    // bindings: Ctrl+Tab is bound to the physical Control key on macOS
+    // (⌘Tab is the app switcher), so it reads ⌃Tab; and a bare "Ctrl" in a
+    // sentence ("release Ctrl") becomes ⌘. Elsewhere the text is returned
+    // unchanged.
+    function keyText(s) {
+        if (Qt.platform.os !== "osx" || !s) return s
+        // The delete chip: Main.qml and the theme editor bind Backspace
+        // there, which is the key a Mac keyboard labels "delete".
+        if (s === "Del") return "⌫"
+        return String(s)
+            .replace(/((?:Ctrl|Shift|Alt|Meta)\+)+(Tab|Click|click|drag|.)/g,
+                     function(all, _last, key) {
+                const mods = all.slice(0, all.length - key.length)
+                const has = function(m) { return mods.indexOf(m + "+") >= 0 }
+                const ctrlIsControl = key === "Tab"
+                let out = ""
+                if (has("Meta") || (ctrlIsControl && has("Ctrl"))) out += "⌃"
+                if (has("Alt"))   out += "⌥"
+                if (has("Shift")) out += "⇧"
+                if (has("Ctrl") && !ctrlIsControl) out += "⌘"
+                // "⌘-click" reads as a gesture, "⌘Click" as a key named Click.
+                if (key === "Click" || key === "click" || key === "drag")
+                    return out + "-" + key.toLowerCase()
+                return out + key
+            })
+            .replace(/\bCtrl\b/g, "⌘")
+    }
+
 
     function setActiveFocus(panel) {
         if (!panel || panel === activeFocusPanel) return

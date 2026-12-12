@@ -1167,7 +1167,10 @@ ApplicationWindow {
     // Both branches go through AppState so the live pointer follows the
     // live row instead of staying on an index another row slides into.
     Shortcut {
-        sequence: "Delete"
+        // The Mac key labelled "delete" sends Backspace; Delete needs fn.
+        // Text fields claim Backspace first (ShortcutOverride), so typing
+        // in one never reaches this.
+        sequences: Qt.platform.os === "osx" ? ["Delete", "Backspace"] : ["Delete"]
         // activeFocusPanel only reaches "schedule" through a deliberate
         // schedule gesture (right-click, or a Ctrl / Shift multi-select
         // click) — see SchedulePanel. A plain row click still leaves

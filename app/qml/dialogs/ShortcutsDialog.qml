@@ -186,7 +186,7 @@ ModalShell {
                         width: parent.width
                         topPadding: group.index === 0 ? 0 : Theme.space.lg
                         bottomPadding: Theme.space.xs
-                        text: group.modelData.title.toUpperCase()
+                        text: AppState.keyText(group.modelData.title).toUpperCase()
                         color: Theme.color.textTertiary
                         font.family: Theme.font.family
                         font.pixelSize: Theme.font.microSize
@@ -215,7 +215,7 @@ ModalShell {
                                 anchors.right: keysRow.left
                                 anchors.rightMargin: Theme.space.md
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: row.modelData.label
+                                text: AppState.keyText(row.modelData.label)
                                 elide: Text.ElideRight
                                 color: Theme.color.textPrimary
                                 font.family: Theme.font.family
@@ -229,7 +229,11 @@ ModalShell {
                                 spacing: Theme.space.xs
 
                                 Repeater {
-                                    model: row.modelData.keys
+                                    // Ctrl+Y is the PC redo. In a macOS text field only ⇧⌘Z redoes,
+                                    // so the Mac list shows just that one.
+                                    model: Qt.platform.os === "osx"
+                                           ? row.modelData.keys.filter(function(k) { return k !== "Ctrl+Y" })
+                                           : row.modelData.keys
 
                                     delegate: Row {
                                         id: alt
@@ -267,7 +271,7 @@ ModalShell {
                                                 Text {
                                                     id: chipText
                                                     anchors.centerIn: parent
-                                                    text: chip.modelData
+                                                    text: AppState.keyText(chip.modelData)
                                                     color: Theme.color.textTertiary
                                                     font.family: Theme.font.monoFamily
                                                     font.pixelSize: 11

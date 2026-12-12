@@ -412,7 +412,15 @@ ModalShell {
         if (_viewMode === "raw") _commitRawText(_rawText)
         // A [Tag] line typed inside a section becomes its own section here,
         // so it is stored as a label and never projected as a lyric.
-        const split = AppState.splitTaggedSections(_sections)
+        // "Add section" pushes a blank card. One left untouched, with no
+        // label and no text, would be stored and then project as an empty
+        // slide, so it goes. A labelled card with no lines stays: that can
+        // be deliberate ([Instrumental]). The last card always stays.
+        let split = AppState.splitTaggedSections(_sections).filter(function(s) {
+            return String(s.label || "").trim().length > 0
+                || (s.lines || []).some(function(l) { return String(l).trim().length > 0 })
+        })
+        if (split.length === 0) split = [_sections[0]]
         if (JSON.stringify(split) !== JSON.stringify(_sections)) {
             _sections = split
             if (_currentSection >= split.length) _currentSection = split.length - 1
@@ -988,7 +996,7 @@ ModalShell {
                             height: 20
                             Text {
                                 anchors.centerIn: parent
-                                text: qsTr("Ctrl+S save · Ctrl+Z undo · Ctrl+M toggle view · Ctrl+A twice to select the song")
+                                text: AppState.keyText(qsTr("Ctrl+S save · Ctrl+Z undo · Ctrl+M toggle view · Ctrl+A twice to select the song"))
                                 color: Theme.color.textTertiary
                                 font.family: Theme.font.family
                                 font.pixelSize: Theme.font.smallSize - 1
