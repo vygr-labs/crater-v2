@@ -36,7 +36,7 @@ Item {
     // only count one of them in the formula.
     implicitWidth: {
         if (_separator) return 0
-        const iconWidth = rowData.iconName ? Theme.icon.sm + Theme.space.md : 0
+        const iconWidth = (rowData.iconName || rowData.checked) ? Theme.icon.sm + Theme.space.md : 0
         let rightWidth = 0
         if (_hasSubmenu) {
             rightWidth = Theme.icon.sm
@@ -96,11 +96,15 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: Theme.space.md
 
+            // `checked: true` puts a tick in the icon slot, for rows that
+            // toggle something on and off (a theme set for an output).
             AppIcon {
-                visible: !!rowData.iconName
+                visible: !!rowData.iconName || rowData.checked === true
                 anchors.verticalCenter: parent.verticalCenter
-                name: rowData.iconName || ""
-                color: rowData.destructive ? Theme.color.live : Theme.color.textSecondary
+                name: rowData.checked === true ? "check" : (rowData.iconName || "")
+                color: rowData.destructive ? Theme.color.live
+                     : rowData.checked === true ? Theme.color.brand
+                     : Theme.color.textSecondary
                 size: Theme.icon.sm
             }
             Text {

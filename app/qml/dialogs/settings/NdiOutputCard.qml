@@ -28,9 +28,9 @@ ColumnLayout {
     // unless Dual output mode is on; an added one always has its own.
     readonly property string _themeNote: _builtin
         ? (SettingsService.outputMode === "dual"
-            ? qsTr("Own theme: Themes > Set for NDI Broadcast")
+            ? qsTr("Own theme: right-click a theme > Set as default > NDI Broadcast")
             : qsTr("Mirrors the projector. Turn on Dual output mode below for its own theme."))
-        : qsTr("Own theme: Themes > Set for %1").arg(_title)
+        : qsTr("Own theme: right-click a theme > Set as default > %1").arg(_title)
 
     Layout.fillWidth: true
     spacing: 0
