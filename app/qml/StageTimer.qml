@@ -64,12 +64,20 @@ QtObject {
         return m + ":" + ss
     }
 
+    // How the running timer was set, so the Stage dialog opens on it:
+    // "countdown" (a length), "until" (a time of day) or "elapsed".
+    property string setAs: ""
+    property int untilHour: 12
+    property int untilMinute: 0
+
     function startElapsed() {
         _begin("elapsed", 0)
+        setAs = "elapsed"
     }
 
     function startCountdown(minutes) {
         _begin("countdown", Math.max(1, minutes) * 60000)
+        setAs = "countdown"
     }
 
     // Any length, to the second. Zero or less does nothing.
@@ -77,6 +85,7 @@ QtObject {
         const s = Math.floor(seconds || 0)
         if (s <= 0) return
         _begin("countdown", s * 1000)
+        setAs = "countdown"
     }
 
     // Down to a time of day (24-hour): today, or tomorrow if it has passed.
@@ -85,11 +94,16 @@ QtObject {
     function startCountdownUntil(hour, minute) {
         const now = Date.now()
         _begin("countdown", Math.max(1000, LiveMessages.untilTarget(hour, minute, now) - now))
+        setAs = "until"
+        untilHour = hour
+        untilMinute = minute
     }
 
-    // Starts again from the length it was given.
+    // Starts again from the length it was given; a countdown to a time of
+    // day counts down to that time again, not for its first length.
     function restart() {
-        if (mode === "countdown") _begin("countdown", durationMs)
+        if (mode === "countdown" && setAs === "until") startCountdownUntil(untilHour, untilMinute)
+        else if (mode === "countdown") _begin("countdown", durationMs)
         else if (mode === "elapsed") startElapsed()
     }
 
@@ -119,6 +133,7 @@ QtObject {
     function stop() {
         running = false
         mode = "off"
+        setAs = ""
         durationMs = 0
         _bankedMs = 0
     }

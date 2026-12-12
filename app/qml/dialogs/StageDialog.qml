@@ -22,7 +22,8 @@ ModalShell {
     title: qsTr("Stage display")
 
     // "countdown" | "until" | "elapsed": which kind of timer Start begins.
-    property string timerKind: StageTimer.mode === "elapsed" ? "elapsed" : "countdown"
+    // Opens on the running timer, as it was set.
+    property string timerKind: StageTimer.setAs !== "" ? StageTimer.setAs : "countdown"
 
     readonly property int _seconds: minField.value * 60 + secField.value
     readonly property bool _canStart: timerKind !== "countdown" || _seconds > 0
@@ -47,6 +48,20 @@ ModalShell {
 
     Component.onCompleted: {
         if (StageMessage.shown) msgField.text = StageMessage.text
+        // The fields show the running timer, not their defaults.
+        if (StageTimer.setAs === "countdown") {
+            const s = Math.round(StageTimer.durationMs / 1000)
+            minField._set(Math.floor(s / 60))
+            secField._set(s % 60)
+        }
+        if (StageTimer.setAs === "until") {
+            hourField._set(StageTimer.untilHour)
+            minuteField._set(StageTimer.untilMinute)
+        } else {
+            // Otherwise the next whole hour, the likeliest time to count to.
+            hourField._set((new Date().getHours() + 1) % 24)
+            minuteField._set(0)
+        }
     }
 
     component FieldLabel: Text {
