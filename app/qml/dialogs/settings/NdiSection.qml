@@ -162,6 +162,33 @@ Item {
                 }
             }
 
+            // ── Get the runtime ──────────────────────────────────────────
+            // Only while the runtime is missing. The download is NDI's own
+            // installer (NdiService.runtimeDownloadUrl). Crater looks again
+            // when it comes back to the foreground, so after installing the
+            // operator just returns here; "Check again" is for the cases
+            // where focus never left (installer run from another Space, a
+            // managed Mac pushing the package).
+            SettingRow {
+                visible: !NdiService.available
+                title: qsTr("NDI runtime")
+                description: qsTr("A free download from NDI. Run the installer, then come back here. No restart needed.")
+                GhostButton {
+                    text: qsTr("Check again")
+                    iconName: "refresh-cw"
+                    onClicked: NdiService.recheckRuntime()
+                }
+                PrimaryButton {
+                    text: qsTr("Download NDI runtime")
+                    iconName: "download"
+                    onClicked: Qt.openUrlExternally(NdiService.runtimeDownloadUrl)
+                }
+            }
+            Rectangle {
+                visible: !NdiService.available
+                Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.color.borderSubtle
+            }
+
             // ── BROADCAST ────────────────────────────────────────────────
             SettingsSectionHeader { title: qsTr("Broadcast") }
 
