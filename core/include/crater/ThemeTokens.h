@@ -115,9 +115,21 @@ QVariantMap resolveLayout(const QVariantMap& tokens, const QString& layoutId);
 // may ship a stock picture that a slide overrides rather than being forced
 // to render an empty box until the operator picks something. Pass 0 for
 // every non-presentation kind.
+//
+// `backgroundMediaId` is the operator's background (Media tab > Use as
+// Background). It replaces the media of the node backgroundNodeIndex()
+// picks and nothing else; a design without a background ignores it.
 QVariantList layoutNodes(const QVariantMap& tokens,
                          const QString&     layoutId,
-                         qint64             slideMediaId = 0);
+                         qint64             slideMediaId      = 0,
+                         qint64             backgroundMediaId = 0);
+
+// The node that is a design's background: the lowest-painted container that
+// covers the whole canvas, unrotated, and paints it solid (a picture or
+// video, an opaque color, a gradient with no see-through stop). -1 when
+// there is none, as in a lower third meant to be keyed over a camera, or
+// when the lowest full-canvas container is the slide's picture placeholder.
+int backgroundNodeIndex(const QVariantList& nodes);
 
 // True when the theme actually defines a layout with this exact id, as
 // opposed to resolveLayout() having fallen back. The slide editor uses it

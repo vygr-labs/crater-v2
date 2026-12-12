@@ -457,6 +457,8 @@ Rectangle {
                         || (typeof t === "string" && parseInt(t) > 0)
                 }
                 hasContentOverride: _entry.contentOverride === true
+                hasBackgroundOverride: Number(_entry.backgroundMediaId || 0) > 0
+                                       && AppState.takesBackground(_entry)
                 selectionMode: root.selectionMode || root.selectMode
 
                 // Checkbox: toggles this row in or out of the selection
@@ -621,6 +623,11 @@ Rectangle {
                         // contextMenu modals chained via Qt.callLater.
                         { label: qsTr("Theme…"), iconName: "palette",
                           submenu: themeItems },
+                        // Set from the Media tab (Use as Background); this
+                        // is the way back to the theme's own.
+                        { label: qsTr("Use Theme's Background"), iconName: "image",
+                          visible: Number(item.backgroundMediaId || 0) > 0,
+                          action: function() { AppState.setRowBackground(index, 0) } },
                         { separator: true },
                         { label: qsTr("Remove"), iconName: "trash", destructive: true,
                           action: function() {

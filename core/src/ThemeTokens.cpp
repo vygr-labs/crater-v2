@@ -3,6 +3,9 @@
 
 #include "crater/ThemeTokens.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include <QSet>
 
 namespace crater::tokens {
@@ -290,16 +293,100 @@ QVariantList deriveSplitNodes(const QVariantList& nodes)
     return out;
 }
 
+namespace {
+
+// Whether a hex color paints fully opaque: #rgb and #rrggbb always do,
+// #aarrggbb when its alpha is ff. Anything else (empty, "transparent", a
+// name) is treated as not, so it never passes for a background.
+bool opaqueColor(const QString& c)
+{
+    if (!c.startsWith(QLatin1Char('#'))) return false;
+    if (c.size() == 4 || c.size() == 7) return true;
+    return c.size() == 9 && c.mid(1, 2).compare(QLatin1String("ff"), Qt::CaseInsensitive) == 0;
+}
+
+// Whether a container paints something solid across its whole box: a
+// picture or video, a gradient with no see-through stop, or an opaque color.
+// A see-through fill over the full canvas is a dimmer or a scrim, not a
+// background, and a theme built to be keyed over a camera has nothing here.
+bool paintsSolid(const QVariantMap& node)
+{
+    const QVariantMap data  = node.value(QStringLiteral("data")).toMap();
+    const QVariantMap style = node.value(QStringLiteral("style")).toMap();
+    if (data.value(QStringLiteral("mediaId")).toLongLong() > 0) return true;
+    const QVariantMap fill = data.value(QStringLiteral("fill")).toMap();
+    if (fill.value(QStringLiteral("type")).toString() == QLatin1String("gradient")) {
+        const QVariantList stops =
+            fill.value(QStringLiteral("gradient")).toMap().value(QStringLiteral("colors")).toList();
+        if (stops.isEmpty()) return false;
+        for (const QVariant& stop : stops)
+            if (!opaqueColor(stop.toString())) return false;
+        return true;
+    }
+    return opaqueColor(style.value(QStringLiteral("backgroundColor")).toString());
+}
+
+bool coversCanvas(const QVariantMap& node)
+{
+    const QVariantMap st = node.value(QStringLiteral("style")).toMap();
+    const double x = st.value(QStringLiteral("x")).toDouble();
+    const double y = st.value(QStringLiteral("y")).toDouble();
+    const double w = st.value(QStringLiteral("width")).toDouble();
+    const double h = st.value(QStringLiteral("height")).toDouble();
+    // Half a percent of slack: designs dragged by hand land on 99.6 or -0.2.
+    return std::abs(st.value(QStringLiteral("rotation")).toDouble()) < 0.01
+        && x <= 0.5 && y <= 0.5 && x + w >= 99.5 && y + h >= 99.5;
+}
+
+}  // namespace
+
+int backgroundNodeIndex(const QVariantList& nodes)
+{
+    // Paint order: z, then position in the list (NodeRenderer's order).
+    QList<int> order(nodes.size());
+    for (int i = 0; i < nodes.size(); ++i) order[i] = i;
+    std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+        return nodes[a].toMap().value(QStringLiteral("style")).toMap().value(QStringLiteral("z")).toInt()
+             < nodes[b].toMap().value(QStringLiteral("style")).toMap().value(QStringLiteral("z")).toInt();
+    });
+    for (int i : order) {
+        const QVariantMap node = nodes[i].toMap();
+        if (node.value(QStringLiteral("kind")).toString() != QLatin1String("container")) continue;
+        if (!coversCanvas(node)) continue;
+        // A full-bleed picture placeholder: the slide's own picture is the
+        // background, and an override doesn't get to replace it.
+        if (!node.value(QStringLiteral("data")).toMap().value(QStringLiteral("linkage")).toString().isEmpty())
+            return -1;
+        if (paintsSolid(node)) return i;
+    }
+    return -1;
+}
+
 QVariantList layoutNodes(const QVariantMap& tokens,
                          const QString&     layoutId,
-                         qint64             slideMediaId)
+                         qint64             slideMediaId,
+                         qint64             backgroundMediaId)
 {
-    // A split slide on a theme with no split design of its own.
-    if (layoutId == QLatin1String(kLayoutSplit) && !hasLayout(tokens, layoutId))
-        return deriveSplitNodes(resolveLayout(tokens, QString()).value(QStringLiteral("nodes")).toList());
-
     QVariantList nodes =
-        resolveLayout(tokens, layoutId).value(QStringLiteral("nodes")).toList();
+        // A split slide on a theme with no split design of its own.
+        (layoutId == QLatin1String(kLayoutSplit) && !hasLayout(tokens, layoutId))
+            ? deriveSplitNodes(resolveLayout(tokens, QString()).value(QStringLiteral("nodes")).toList())
+            : resolveLayout(tokens, layoutId).value(QStringLiteral("nodes")).toList();
+
+    // The operator's background goes where the design's own is painted, so
+    // the designer's opacity, tint, corners and everything layered over it
+    // still apply. A design with no background of its own stays without one.
+    if (backgroundMediaId > 0) {
+        const int bg = backgroundNodeIndex(nodes);
+        if (bg >= 0) {
+            QVariantMap node = nodes[bg].toMap();
+            QVariantMap data = node.value(QStringLiteral("data")).toMap();
+            data[QStringLiteral("mediaId")] = backgroundMediaId;
+            node[QStringLiteral("data")]    = data;
+            nodes[bg] = node;
+        }
+    }
+
     if (slideMediaId <= 0) return nodes;
 
     for (int i = 0; i < nodes.size(); ++i) {

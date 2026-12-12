@@ -375,6 +375,28 @@ Item {
     // action, lives with the projection group), then organization
     // (Favorites / Collection), then destructive (Delete) last where
     // slip-clicks are least likely.
+    // Puts this picture or video behind songs, scripture and decks, where
+    // their theme paints its own background (AppState "Operator
+    // background"). Choosing the scope that is already set turns it off.
+    function _backgroundMenuItems(media) {
+        const forService = AppState.serviceBackgroundId === media.id
+        const i   = AppState.selectedScheduleIndex
+        const row = (AppState.libraryPreviewItem === null && i >= 0)
+                        ? ScheduleService.currentItems[i] : null
+        const rowTakes = !!row && AppState.takesBackground(row)
+        const forRow   = rowTakes && Number(row.backgroundMediaId || 0) === media.id
+        return [
+            { label: qsTr("For the Rest of the Service"),
+              detail: forService ? "✓" : "",
+              action: function() { AppState.setServiceBackground(forService ? 0 : media.id) } },
+            { label: rowTakes ? qsTr("For \"%1\" Only").arg(row.title || qsTr("Untitled"))
+                              : qsTr("For the Selected Item Only"),
+              detail: forRow ? "✓" : "",
+              enabled: rowTakes,
+              action: function() { AppState.setRowBackground(i, forRow ? 0 : media.id) } }
+        ]
+    }
+
     function _mediaMenuItems(media, isLogo, idx) {
         return [
             { label: qsTr("Rename"), iconName: "edit",
@@ -419,6 +441,9 @@ Item {
             { label: qsTr("Set as Logo Background"), iconName: "sparkles",
               detail: isLogo ? "✓" : "",
               action: function() { ProjectionService.setLogoBg(media.path, media.type) } },
+            ...((media.type === "image" || media.type === "video")
+                ? [{ label: qsTr("Use as Background"), iconName: "image",
+                     submenu: root._backgroundMenuItems(media) }] : []),
             { separator: true },
             { label: media.isFavorite
                     ? qsTr("Remove from Favorites")

@@ -1325,6 +1325,90 @@ QtObject {
     // Text kinds use the plain overload, which resets the crop to full-frame
     // (correct — they have no crop concept, and the reset stops a stale media
     // crop from leaking onto a text render).
+    // ── Operator background ─────────────────────────────────────────────
+    // A picture or video from the Media tab, painted where the theme paints
+    // its own background (ThemeService.layoutNodes), so the design's text,
+    // scrims and tint still sit over it and the theme itself is untouched.
+    // Two scopes, the narrower one winning:
+    //   • a schedule row's `backgroundMediaId`, saved with the schedule, so a
+    //     service prepared ahead keeps it;
+    //   • serviceBackgroundId, for everything from now on. Session only: the
+    //     next service starts on the themes' own backgrounds.
+    // Go-live stamps the one that applies on the live snapshot as
+    // `liveBackgroundId`, so the projector, NDI and the Live monitor show
+    // what actually went out, and changing it crossfades like any go-live
+    // (syncLiveBackground). Pictures, videos and PDFs have no theme, and a
+    // design without a background of its own (a lower third) keeps none.
+    property int serviceBackgroundId: 0
+    property int _mediaRevision: 0
+    readonly property var serviceBackground: {
+        _mediaRevision   // dep: the picture may be renamed or deleted
+        return _backgroundMedia(serviceBackgroundId)
+    }
+    readonly property Connections _backgroundMediaWatch: Connections {
+        target: MediaService
+        function onAllMediaChanged() {
+            _mediaRevision++
+            if (serviceBackgroundId > 0 && !serviceBackground) serviceBackgroundId = 0
+            syncLiveBackground()
+        }
+    }
+
+    // The library entry for a background id, or null when it isn't a
+    // picture or video any more.
+    function _backgroundMedia(id) {
+        if (!(id > 0)) return null
+        const m = MediaService.byId(id)
+        return (m && m.id > 0 && (m.type === "image" || m.type === "video")) ? m : null
+    }
+    function takesBackground(item) {
+        const k = item && item.kind
+        return !!k && k !== "image" && k !== "video" && k !== "pdf"
+    }
+    // The background `item` goes live with, 0 for the theme's own. `row` is
+    // the schedule row it comes from; null for the library.
+    function backgroundFor(item, row) {
+        if (!takesBackground(item)) return 0
+        if (row && _backgroundMedia(row.backgroundMediaId)) return Number(row.backgroundMediaId)
+        return serviceBackground ? serviceBackgroundId : 0
+    }
+    function _stampBackground(item, row) {
+        if (!item) return item
+        const want = backgroundFor(item, row)
+        if (Number(item.liveBackgroundId || 0) === want) return item
+        const next = Object.assign({}, item)
+        if (want > 0) next.liveBackgroundId = want
+        else          delete next.liveBackgroundId
+        return next
+    }
+    function setServiceBackground(mediaId) {
+        serviceBackgroundId = mediaId > 0 ? mediaId : 0
+        syncLiveBackground()
+    }
+    // Pins (or with 0, clears) one schedule row's background. Main.qml's
+    // currentItemsChanged handler re-sends the row if it is live.
+    function setRowBackground(index, mediaId) {
+        const row = ScheduleService.currentItems[index]
+        if (!row) return
+        const next = Object.assign({}, row)
+        if (mediaId > 0) next.backgroundMediaId = mediaId
+        else             delete next.backgroundMediaId
+        ScheduleService.replaceItem(index, next)
+    }
+    // Re-sends what is live when the background it should have has moved.
+    function syncLiveBackground() {
+        const cur = ProjectionService.currentItem
+        if (!cur || !takesBackground(cur)) return
+        let row = null
+        if (!libraryLiveActive) {
+            if (liveScheduleIndex < 0) return
+            row = ScheduleService.currentItems[liveScheduleIndex]
+            if (!row || String(row.id || "") !== String(cur.id || "")) return
+        }
+        const next = _stampBackground(cur, row)
+        if (next !== cur) ProjectionService.goLive(next, ProjectionService.pageIndex)
+    }
+
     function _projectItemLive(item, page) {
         if (!item) { ProjectionService.goLive(item, page); return }
         if (item.kind === "pdf") {
@@ -1357,7 +1441,7 @@ QtObject {
         // Theme is resolved reactively by ProjectionWindow.qml — it reads
         // the item's themeId override and ThemeService.defaultFor(kind),
         // so default changes update the live render without re-Go-Live.
-        _projectItemLive(item, page)
+        _projectItemLive(_stampBackground(item, null), page)
     }
 
     function selectScheduleItem(i) {
@@ -1968,7 +2052,7 @@ QtObject {
         // Theme resolution moved into ProjectionWindow — see pushLibraryLive.
         // Crop-aware: a PDF/image staged with a crop keeps it when the
         // operator hits the Go Live button rather than Enter.
-        _projectItemLive(item, previewSubIndex)
+        _projectItemLive(_stampBackground(item, item), previewSubIndex)
         if (raise) projectorVisible = true
     }
 

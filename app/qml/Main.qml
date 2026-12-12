@@ -118,8 +118,8 @@ ApplicationWindow {
     }
 
     // ── Live display settings → projector ──────────────────────────────
-    // ProjectionService holds a go-live snapshot, so a theme set on the live
-    // schedule row, or a change to how passages are laid out, would wait for
+    // ProjectionService holds a go-live snapshot, so a theme or background
+    // set on the live schedule row, or a change to how passages are laid out, would wait for
     // the next Go Live. This hands the theme case to AppState, which
     // re-sends the live item with just that change (the layout case rides
     // the SettingsService block above).
@@ -127,6 +127,7 @@ ApplicationWindow {
         target: ScheduleService
         function onCurrentItemsChanged() {
             AppState.syncLiveTheme()
+            AppState.syncLiveBackground()
         }
     }
 

@@ -30,6 +30,8 @@ Item {
     property bool isSelected: false           // a member of the multi-selection set
     property bool isPrimarySelected: false    // the anchor (drives Preview pane)
     property bool hasThemeOverride: false
+    // Row goes live over its own background (Media tab > Use as Background).
+    property bool hasBackgroundOverride: false
     // Row has operator edits that no longer match its library source
     // (set by ScheduleItemEditorDialog). Worth surfacing: an edited
     // row silently stops following the song it came from, so without a
@@ -257,8 +259,11 @@ Item {
             id: titleText
             anchors.left: kindIcon.right
             anchors.leftMargin: Theme.space.sm
-            anchors.right: themeMark.visible ? themeMark.left
+            // Stops at the leftmost mark showing. They sit right to left:
+            // theme, edited, background.
+            anchors.right: bgMark.visible    ? bgMark.left
                          : editMark.visible  ? editMark.left
+                         : themeMark.visible ? themeMark.left
                                              : parent.right
             anchors.rightMargin: Theme.space.md
             anchors.verticalCenter: parent.verticalCenter
@@ -303,6 +308,24 @@ Item {
                                                    : Theme.space.md
             anchors.verticalCenter: parent.verticalCenter
             name: "edit-3"
+            size: Theme.icon.sm
+            color: Qt.lighter(root._kindColor, 1.1)
+            opacity: 0.85
+        }
+
+        // ── Background glyph ─────────────────────────────────────────────
+        // The row's own background, in the same annotation language, inboard
+        // of the edit and theme marks.
+        AppIcon {
+            id: bgMark
+            visible: root.hasBackgroundOverride
+            anchors.right: editMark.visible  ? editMark.left
+                         : themeMark.visible ? themeMark.left
+                                             : parent.right
+            anchors.rightMargin: (editMark.visible || themeMark.visible) ? Theme.space.xs
+                                                                         : Theme.space.md
+            anchors.verticalCenter: parent.verticalCenter
+            name: "image"
             size: Theme.icon.sm
             color: Qt.lighter(root._kindColor, 1.1)
             opacity: 0.85

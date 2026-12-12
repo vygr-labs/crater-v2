@@ -804,6 +804,10 @@ Rectangle {
                 anchors.margins: 1
                 visible: !root.isCroppableMedia
                 item: root.selectedItem
+                // What Go Live would put behind it: the row's own background,
+                // else the one set for the rest of the service.
+                backgroundMediaId: AppState.backgroundFor(root.selectedItem,
+                    AppState.libraryPreviewItem !== null ? null : root.selectedItem)
                 pageIndex: AppState.previewSubIndex
                 muted: true
                 // Reflect the item's saved crop + fit so the preview is WYSIWYG

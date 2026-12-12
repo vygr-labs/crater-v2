@@ -1010,9 +1010,9 @@ QVariantList ThemeService::themeLayouts(QVariantMap tokens)
 }
 
 QVariantList ThemeService::layoutNodes(QVariantMap tokens, QString layoutId,
-                                       qint64 slideMediaId)
+                                       qint64 slideMediaId, qint64 backgroundMediaId)
 {
-    return tokens::layoutNodes(tokens, layoutId, slideMediaId);
+    return tokens::layoutNodes(tokens, layoutId, slideMediaId, backgroundMediaId);
 }
 
 QVariantMap ThemeService::layoutSlots(QVariantMap tokens, QString layoutId)

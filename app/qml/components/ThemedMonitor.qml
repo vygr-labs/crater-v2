@@ -58,6 +58,11 @@ Item {
     // new tokens map, a new node array and a rebuilt node graph, which
     // restarts a theme's video background mid-sentence. Scalars only notify
     // when their value moves, so typing now re-resolves text and nothing else.
+    // The operator's background (AppState "Operator background"). A live
+    // snapshot carries the one it went out with; Preview passes the one the
+    // item would go live with.
+    property int backgroundMediaId: _hasItem ? Number(item.liveBackgroundId || 0) : 0
+
     readonly property int _itemThemeId:
         _hasItem && typeof item.themeId === "number" ? item.themeId : 0
 
@@ -80,7 +85,7 @@ Item {
     // mini-monitor's whole job is to show what the audience output will
     // show, so it must pick the same design for the same slide.
     readonly property var _nodes: ThemeService.layoutNodes(
-        _tokens, root._slideLayout, root._slideMediaId)
+        _tokens, root._slideLayout, root._slideMediaId, root.backgroundMediaId)
 
     // ── Linkage resolution (theme placeholder -> real item content) ─────
     readonly property string _pageText: {
