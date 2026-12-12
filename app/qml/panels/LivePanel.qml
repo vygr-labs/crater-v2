@@ -127,6 +127,7 @@ Rectangle {
 
         // LIVE pill — visible only when something's live.
         Rectangle {
+            id: livePill
             visible: root.isLive
             anchors.left: parent.left
             anchors.leftMargin: Theme.space.lg
@@ -168,6 +169,7 @@ Rectangle {
 
         // Idle label when nothing is live (keeps header height consistent).
         Row {
+            id: idleLabel
             visible: !root.isLive
             anchors.left: parent.left
             anchors.leftMargin: Theme.space.lg
@@ -187,6 +189,67 @@ Rectangle {
                 font.family: Theme.font.family
                 font.pixelSize: Theme.font.bodySize
                 font.weight: Theme.font.weightMedium
+            }
+        }
+
+        // The background set for the rest of the service (Media tab > Use
+        // as Background), named so it's never a mystery why every song looks
+        // different, with the way back to the themes' own one click away.
+        // A row's own background shows on its schedule row instead.
+        Rectangle {
+            id: bgChip
+            visible: AppState.serviceBackground !== null
+            anchors.left: root.isLive ? livePill.right : idleLabel.right
+            anchors.leftMargin: Theme.space.sm
+            anchors.right: settingsBtn.left
+            anchors.rightMargin: Theme.space.sm
+            anchors.verticalCenter: parent.verticalCenter
+            height: 22
+            color: "transparent"
+
+            Rectangle {
+                height: parent.height
+                width: Math.min(parent.width, chipRow.implicitWidth + Theme.space.sm * 2)
+                radius: height / 2
+                color: Theme.color.raised
+                border.color: Theme.color.borderStrong
+                border.width: 1
+
+                Row {
+                    id: chipRow
+                    anchors.left: parent.left
+                    anchors.leftMargin: Theme.space.sm
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.space.xs
+
+                    AppIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "image"
+                        size: Theme.icon.sm
+                        color: Theme.color.textSecondary
+                    }
+                    Text {
+                        id: bgChipLabel
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth,
+                                        bgChip.width - Theme.space.sm * 2 - Theme.icon.sm - 18 - Theme.space.xs * 2)
+                        text: qsTr("Service background: %1").arg(AppState.serviceBackground
+                                                         ? AppState.serviceBackground.title : "")
+                        elide: Text.ElideRight
+                        color: Theme.color.textSecondary
+                        font.family: Theme.font.family
+                        font.pixelSize: Theme.font.smallSize
+                    }
+                    IconButton {
+                        id: bgChipClear
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18; height: 18
+                        iconName: "x"
+                        iconSize: Theme.icon.sm
+                        tooltip: qsTr("Back to the themes' own backgrounds")
+                        onClicked: AppState.setServiceBackground(0)
+                    }
+                }
             }
         }
 

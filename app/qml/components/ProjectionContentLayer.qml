@@ -168,9 +168,12 @@ Item {
     // one the slide names, falls back to the theme's default when the slide
     // was authored under a different theme, and binds the picture
     // placeholder to the slide's own media. A v2 theme resolves to its
-    // single implicit layout, so nothing here branches on version.
+    // single implicit layout, so nothing here branches on version. The
+    // operator's background (AppState "Operator background") arrives
+    // stamped on the snapshot and goes where the design paints its own.
     readonly property var _nodes: ThemeService.layoutNodes(
-        _tokens, root._slideLayout, root._slideMediaId)
+        _tokens, root._slideLayout, root._slideMediaId,
+        Number((layerItem && layerItem.liveBackgroundId) || 0))
 
     // ── Content classification ──────────────────────────────────────────
     // True when the live item is itself a picture / video / PDF (vs a

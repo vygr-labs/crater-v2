@@ -427,6 +427,106 @@ private slots:
                                   boxNode("lyric", "text", 5, 90, { { "linkage", "lyric" } }) };
         QCOMPARE(tk::deriveSplitNodes(nodes), nodes);
     }
+
+    // ── The operator's background (Media tab > Use as Background) ───────
+
+    static QVariantMap fullNode(const QString& id, int z, const QVariantMap& style,
+                                const QVariantMap& data = {})
+    {
+        QVariantMap st{ { "x", 0 }, { "y", 0 }, { "width", 100 }, { "height", 100 }, { "z", z } };
+        for (auto it = style.begin(); it != style.end(); ++it) st.insert(it.key(), it.value());
+        return QVariantMap{ { "id", id }, { "kind", "container" }, { "style", st }, { "data", data } };
+    }
+
+    static QVariantMap gradient(const QStringList& stops)
+    {
+        return QVariantMap{ { "fill", QVariantMap{ { "type", "gradient" },
+                                                   { "gradient", QVariantMap{ { "colors", stops } } } } } };
+    }
+
+    void backgroundIsTheLowestSolidFullCanvasContainer()
+    {
+        const QVariantList nodes{
+            boxNode("lyric", "text", 5, 90, { { "linkage", "lyric" } }),
+            fullNode("dim", 1, { { "backgroundColor", "#80000000" } }),
+            fullNode("bg", 0, { { "backgroundColor", "#0a0a0d" } }),
+        };
+        QCOMPARE(tk::backgroundNodeIndex(nodes), 2);
+    }
+
+    void seeThroughFullCanvasLayersAreNotBackgrounds()
+    {
+        // A lower third built to be keyed over a camera: an empty frame and
+        // a scrim span the canvas, but neither paints it solid.
+        const QVariantList nodes{
+            fullNode("frame", 0, { { "backgroundColor", "" } }),
+            fullNode("scrim", 1, {}, gradient({ "#00000000", "#ff000000" })),
+            fullNode("tint",  2, { { "backgroundColor", "#e6000000" } }),
+            boxNode("bar", "container", 0, 100, {}),
+        };
+        QCOMPARE(tk::backgroundNodeIndex(nodes), -1);
+    }
+
+    void opaqueGradientsAndPicturesCount()
+    {
+        QCOMPARE(tk::backgroundNodeIndex({ fullNode("g", 0, {}, gradient({ "#0f172a", "#ff312e81" })) }), 0);
+        QCOMPARE(tk::backgroundNodeIndex({ fullNode("m", 0, { { "backgroundColor", "" } },
+                                                    { { "mediaId", 7 } }) }), 0);
+    }
+
+    void handPlacedFullBleedStillCounts()
+    {
+        QCOMPARE(tk::backgroundNodeIndex({ fullNode("bg", 0, { { "x", -0.3 }, { "width", 100.4 },
+                                                               { "backgroundColor", "#000" } }) }), 0);
+        QCOMPARE(tk::backgroundNodeIndex({ fullNode("bg", 0, { { "rotation", 3 },
+                                                               { "backgroundColor", "#000" } }) }), -1);
+        QCOMPARE(tk::backgroundNodeIndex({ fullNode("bg", 0, { { "height", 90 },
+                                                               { "backgroundColor", "#000" } }) }), -1);
+    }
+
+    void fullBleedPicturePlaceholderIsLeftToTheSlide()
+    {
+        const QVariantList nodes{
+            fullNode("pic", 0, { { "backgroundColor", "#000" } }, { { "linkage", "presentationImage" } }),
+            fullNode("bg", 1, { { "backgroundColor", "#000" } }),
+        };
+        QCOMPARE(tk::backgroundNodeIndex(nodes), -1);
+    }
+
+    void layoutNodesPutsTheOverrideOnTheBackgroundOnly()
+    {
+        const QVariantList nodes{
+            fullNode("bg", 0, { { "backgroundColor", "#0a0a0d" } },
+                     { { "mediaId", 3 }, { "bgOpacity", 0.4 }, { "overlayColor", "#40000000" } }),
+            boxNode("card", "container", 10, 80, { { "mediaId", 5 } }),
+        };
+        const QVariantList out = tk::layoutNodes(tokensOf(nodes), "content", 0, 42);
+        const QVariantMap bgData = byId(out, "bg").value("data").toMap();
+        QCOMPARE(bgData.value("mediaId").toLongLong(), 42);
+        // The designer's treatment of their background carries over.
+        QCOMPARE(bgData.value("bgOpacity").toDouble(), 0.4);
+        QCOMPARE(bgData.value("overlayColor").toString(), QStringLiteral("#40000000"));
+        QCOMPARE(byId(out, "card").value("data").toMap().value("mediaId").toLongLong(), 5);
+        // No override, nothing moves.
+        QCOMPARE(tk::layoutNodes(tokensOf(nodes), "content", 0, 0), nodes);
+    }
+
+    void layoutNodesLeavesADesignWithoutBackgroundAlone()
+    {
+        const QVariantList nodes{ boxNode("bar", "container", 0, 100, {}),
+                                  boxNode("lyric", "text", 5, 90, { { "linkage", "lyric" } }) };
+        QCOMPARE(tk::layoutNodes(tokensOf(nodes), "content", 0, 42), nodes);
+    }
+
+    void splitSlidesKeepTheOverride()
+    {
+        const QVariantList nodes{
+            fullNode("bg", 0, { { "backgroundColor", "#0a0a0d" } }),
+            boxNode("verse", "text", 5, 90, { { "linkage", "verseText" } }),
+        };
+        const QVariantList out = tk::layoutNodes(tokensOf(nodes), "split", 0, 42);
+        QCOMPARE(byId(out, "bg").value("data").toMap().value("mediaId").toLongLong(), 42);
+    }
 };
 
 QTEST_APPLESS_MAIN(TestThemeLayouts)

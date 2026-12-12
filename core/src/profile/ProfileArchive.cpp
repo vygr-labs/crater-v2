@@ -627,6 +627,8 @@ ScheduleRefs scheduleRefs(const QString& itemsJson)
     refs.items = doc.isArray() ? doc.array() : QJsonArray();
     collectIds(refs.items, QStringLiteral("themeId"), refs.themes);
     collectIds(refs.items, QStringLiteral("mediaId"), refs.media);
+    // A row's own background (Media tab > Use as Background) travels with it.
+    collectIds(refs.items, QStringLiteral("backgroundMediaId"), refs.media);
     collectIds(refs.items, QStringLiteral("presentationId"), refs.presentations);
     collectIds(refs.items, QStringLiteral("songId"), refs.songs);
     for (const QJsonValue& v : refs.items) {
@@ -2094,6 +2096,7 @@ ImportResult importArchive(const QString& archivePath, unsigned parts,
                 mapKey("presentationId", presentationMap);
                 mapKey("themeId", themeMap);
                 mapKey("mediaId", mediaMap);
+                mapKey("backgroundMediaId", mediaMap);
                 if (o.contains(QStringLiteral("mediaPath"))) {
                     const qint64 mid = o.value(QStringLiteral("mediaId")).toVariant().toLongLong();
                     o.insert(QStringLiteral("mediaPath"),

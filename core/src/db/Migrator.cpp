@@ -5,8 +5,10 @@
 
 #include "db/Connection.h"
 #include "db/Error.h"
+#include "db/Statement.h"
 #include "db/Transaction.h"
 
+#include <QCoreApplication>
 #include <QDebug>
 #include <QDir>
 #include <QDirIterator>
@@ -27,6 +29,39 @@ struct MigrationFile {
     QString resourcePath;   // ":/migrations/<dbName>/V001__init.sql"
     QString description;    // "init"
 };
+
+// ── Compatibility record ────────────────────────────────────────────────
+// Kept in a table of its own rather than in a migration, so writing it never
+// moves user_version, and an older build that predates it just sees one
+// table it doesn't use.
+constexpr auto kMetaTable    = "crater_meta";
+constexpr auto kOldestReader = "oldest_reader";
+constexpr auto kSavedBy      = "saved_by";
+
+struct Meta {
+    qint64  oldestReader = 0;   // 0: no record
+    QString savedBy;
+};
+
+bool hasMetaTable(Connection& conn)
+{
+    auto q = conn.prepare(u"SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?");
+    q.bind(1, QString::fromLatin1(kMetaTable));
+    return q.step();
+}
+
+Meta readMeta(Connection& conn)
+{
+    Meta m;
+    if (!hasMetaTable(conn)) return m;
+    auto q = conn.prepare(QStringLiteral("SELECT key, value FROM %1").arg(QLatin1String(kMetaTable)));
+    while (q.step()) {
+        const QString key = q.columnText(0);
+        if (key == QLatin1String(kOldestReader))  m.oldestReader = q.columnText(1).toLongLong();
+        else if (key == QLatin1String(kSavedBy))  m.savedBy      = q.columnText(1);
+    }
+    return m;
+}
 
 std::optional<std::pair<qint64, QString>> parseMigrationName(const QString& fileName)
 {
@@ -104,7 +139,90 @@ void backupIfPossible(const QString& dbPath, qint64 targetVersion)
     }
 }
 
+// Writes the record. No transaction of its own: the caller's, so a
+// migration and the record describing it commit together.
+void putMeta(Connection& conn, qint64 oldestReader, const QString& savedBy)
+{
+    conn.exec(QStringLiteral("CREATE TABLE IF NOT EXISTS %1 (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID")
+                  .arg(QLatin1String(kMetaTable)));
+    auto put = conn.prepare(QStringLiteral("INSERT OR REPLACE INTO %1 (key, value) VALUES (?, ?)")
+                                .arg(QLatin1String(kMetaTable)));
+    put.bind(1, QString::fromLatin1(kOldestReader)).bind(2, QString::number(oldestReader));
+    put.step();
+    if (!savedBy.isEmpty()) {
+        put.reset(true);
+        put.bind(1, QString::fromLatin1(kSavedBy)).bind(2, savedBy);
+        put.step();
+    }
+}
+
+// An up-to-date database: fill in a missing record (data from before it
+// existed) or correct one. Names this build only when nothing is named yet;
+// a later launch of the same schema doesn't claim the upgrade.
+void refreshMeta(Connection& conn, qint64 oldestReader)
+{
+    const Meta had = readMeta(conn);
+    const QString version = QCoreApplication::applicationVersion();
+    const QString stamp = had.savedBy.isEmpty() ? version : QString();
+    if (had.oldestReader == oldestReader && stamp.isEmpty()) return;   // no disk touch
+    Transaction tx(conn, Transaction::Begin::Immediate);
+    putMeta(conn, oldestReader, stamp);
+    tx.commit();
+}
+
+// The oldest reader of a database migrated through `upTo` (all of them by
+// default).
+qint64 oldestReaderOf(const QList<MigrationFile>& migrations, qint64 upTo = -1)
+{
+    QList<std::pair<qint64, bool>> marks;
+    marks.reserve(migrations.size());
+    for (const auto& mig : migrations) {
+        if (upTo >= 0 && mig.version > upTo) break;
+        marks.append({ mig.version, Migrator::readableByOlderVersions(readResource(mig.resourcePath)) });
+    }
+    return Migrator::oldestReader(marks);
+}
+
 }  // namespace
+
+NewerSchemaError::NewerSchemaError(NewerSchema info)
+    : Error(QStringLiteral(
+          "Migrator(%1): data is at schema v%2, newer than this build's v%3 (saved by %4), "
+          "and isn't marked readable by this build; refusing to open.")
+          .arg(info.dbName).arg(info.dataVersion).arg(info.knownVersion)
+          .arg(info.savedBy.isEmpty() ? QStringLiteral("an unrecorded version") : info.savedBy))
+    , m_info(std::move(info))
+{}
+
+bool Migrator::readableByOlderVersions(QStringView sql)
+{
+    static const QRegularExpression marker(
+        // \r: a checkout with Windows line endings still matches.
+        QStringLiteral("^[ \\t]*--[ \\t]*compat:[ \\t]*older-versions-can-read[ \\t\\r]*$"),
+        QRegularExpression::MultilineOption);
+    return marker.matchView(sql).hasMatch();
+}
+
+qint64 Migrator::oldestReader(const QList<std::pair<qint64, bool>>& migrations)
+{
+    qint64 oldest = 0;
+    for (const auto& [version, readable] : migrations)
+        if (!readable) oldest = std::max(oldest, version);
+    return oldest;
+}
+
+std::optional<NewerSchema> Migrator::checkNewer(Connection& conn, QStringView dbName)
+{
+    const auto migrations = enumerateMigrations(dbName);
+    if (migrations.isEmpty()) return std::nullopt;
+    const qint64 current = conn.userVersion();
+    const qint64 highest = migrations.last().version;
+    if (current <= highest) return std::nullopt;
+
+    const Meta meta = readMeta(conn);
+    if (meta.oldestReader > 0 && meta.oldestReader <= highest) return std::nullopt;
+    return NewerSchema{ dbName.toString(), conn.path(), current, highest, meta.savedBy };
+}
 
 void Migrator::run(Connection& conn, QStringView dbName)
 {
@@ -117,16 +235,22 @@ void Migrator::run(Connection& conn, QStringView dbName)
     const qint64 current = conn.userVersion();
     const qint64 highest = migrations.last().version;
 
+    if (current > highest) {
+        if (auto newer = checkNewer(conn, dbName)) throw NewerSchemaError(*newer);
+        // Its record says this build can read it. Leave it exactly as it
+        // is: no migrations, and no rewrite of a record this build didn't
+        // make (it doesn't know the migrations past its own).
+        qInfo().noquote() << "Migrator(" << dbName.toString() << "): data at v" << current
+                          << "is newer than this build's v" << highest
+                          << "but marked readable by it; opening unchanged";
+        return;
+    }
+
     if (current == highest) {
         qInfo().noquote() << "Migrator(" << dbName.toString()
                           << "): up to date at v" << current;
+        refreshMeta(conn, oldestReaderOf(migrations));
         return;
-    }
-    if (current > highest) {
-        throw Error(QStringLiteral(
-            "Migrator(%1): DB user_version (%2) is HIGHER than the highest available "
-            "migration (v%3). The user likely downgraded the app; refusing to open.")
-            .arg(dbName.toString()).arg(current).arg(highest));
     }
 
     backupIfPossible(conn.path(), highest);
@@ -141,6 +265,10 @@ void Migrator::run(Connection& conn, QStringView dbName)
         Transaction tx(conn);
         conn.exec(sql);
         conn.setUserVersion(mig.version);
+        // The record moves with the schema, in the same commit: an upgrade
+        // that stops partway (a failed migration, a crash) must never leave
+        // a record saying older builds can read what is now on disk.
+        putMeta(conn, oldestReaderOf(migrations, mig.version), QCoreApplication::applicationVersion());
         tx.commit();
     }
 

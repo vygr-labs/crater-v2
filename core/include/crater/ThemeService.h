@@ -95,10 +95,12 @@ public:
     // default layout when it has no such id. This is the one call the
     // three render surfaces make. `slideMediaId` fills a picture
     // placeholder from the current slide; pass 0 (or omit) for every other
-    // content kind.
+    // content kind. `backgroundMediaId` is the operator's background, put
+    // where the design paints its own (tokens::layoutNodes).
     Q_INVOKABLE QVariantList layoutNodes(QVariantMap tokens,
                                          QString     layoutId,
-                                         qint64      slideMediaId = 0);
+                                         qint64      slideMediaId      = 0,
+                                         qint64      backgroundMediaId = 0);
 
     // Which per-slide fields the resolved layout binds, derived by scanning
     // its nodes: { title, body, subtitle, bodyRight, image } -> bool. The
