@@ -30,6 +30,8 @@ Item {
     // own opacity transition (e.g. ProjectionWindow's fade) — this flag
     // only governs the decoder lifecycle.
     property bool active: false
+    // Hold a video logo on one frame (an NDI output's stills-only mode).
+    property bool freeze: false
 
     readonly property string _path: ProjectionService.logoBgPath
     readonly property string _kind: ProjectionService.logoBgKind
@@ -58,6 +60,7 @@ Item {
         mediaKind: _load ? root._kind : ""
         mediaPath: _load ? root._path : ""
         muted: true
+        freeze: root.freeze
         // Logos always letterbox on the black matte above — a fixed "contain"
         // regardless of the operator's global media-fit default, so a logo is
         // never cropped or stretched.

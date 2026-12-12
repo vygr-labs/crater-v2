@@ -49,6 +49,10 @@ Item {
     // system audio).
     property string outputKind: "primary"
 
+    // Stills only (ProjectionScene.stillsOnly): videos hold one frame and
+    // theme motion is off.
+    property bool stillsOnly: false
+
     // Bump-counter forwarded from the scene; rises when ThemeService
     // defaults change, when AllThemes refresh, or when an OutputBinding
     // mutates in the OutputService registry. Pulling it as a dependency
@@ -185,8 +189,8 @@ Item {
     }
 
     // Settings > NDI > "Hide pictures and video". Scoped to the NDI
-    // scene: the audience layer keeps painting the media, only the
-    // broadcast copy goes dark. This is why the check sits here rather
+    // scenes (every NDI output): the audience layer keeps painting the
+    // media, only the broadcast copies go dark. This is why the check sits here rather
     // than at NdiService's send boundary — `blank` there kills the whole
     // feed, whereas an operator asking to withhold a licensed clip still
     // wants lyrics and scripture reaching the receivers.
@@ -198,7 +202,7 @@ Item {
     // there is no separate NDI scene to suppress — NdiSection says so on
     // the row rather than letting the toggle silently do nothing.
     readonly property bool _mediaSuppressed:
-        outputKind === "ndi" && SettingsService.ndiHideMedia
+        AppState.isNdiOutput(outputKind) && SettingsService.ndiHideMedia
 
     // ── Text resolution ─────────────────────────────────────────────────
     // The current page's text content, the reference label, and a helper
@@ -359,6 +363,7 @@ Item {
         cropRect: root.layerCrop
         loop:     (root.layerItem && root.layerItem.loopVideo !== undefined)
                       ? root.layerItem.loopVideo : true
+        freeze:   root.stillsOnly
         // Audio routing: only when this layer is "current" AND its scene is the
         // primary AND the audience window is actually visible AND the item
         // isn't force-muted. The outgoing layer always mutes (audioEnabled set
@@ -429,12 +434,15 @@ Item {
         clearActive:    ProjectionService.isClear
         clearAll:       root.clearAll
         passiveFadeMs:  root.passiveFadeMs
-        // Reduce Motion turns theme motion off along with the transitions.
-        motionEnabled:  !SettingsService.reduceMotion
+        // Reduce Motion turns theme motion off along with the transitions,
+        // and so does an NDI output's stills-only mode.
+        motionEnabled:  !SettingsService.reduceMotion && !root.stillsOnly
         shown:          root.shown
         swapText:       true
-        // Live output runs full motion (gradients animate, videos play).
+        // Live output runs full motion (gradients animate, videos play),
+        // except in stills-only, where they hold still at full resolution.
         autoPlayVideos: true
+        freezeVideos:   root.stillsOnly
     }
 
     // ── Scripture reference footer (global toggle) ──────────────────────

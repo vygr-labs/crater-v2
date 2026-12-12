@@ -191,6 +191,16 @@ ApplicationWindow {
         Qt.quit()
     }
 
+    // True while the built-in NDI output is broadcasting. Only that output
+    // can capture from the projection window or NdiCanvas (the legacy path);
+    // outputs added in Settings > NDI always bring their own scene, so they
+    // never need either kept alive. NdiService.sending covers every output.
+    readonly property bool _mainNdiSending: {
+        NdiService.outputIds  // dep: the sender object is replaced only with the set
+        const s = NdiService.sender("ndi")
+        return !!s && s.sending
+    }
+
     // ── NDI source plumbing ────────────────────────────────────────────
     // Selects which window+item pair NDI grabs frames from based on the
     // current output mode:
@@ -852,7 +862,7 @@ ApplicationWindow {
         // term: while a TV browser is pulling the MJPEG stream the scene graph
         // must keep rendering offscreen so grabToImage() has fresh frames —
         // the same reason NDI keeps it alive.
-        keepRendering:     (NdiService.sending
+        keepRendering:     (root._mainNdiSending
                          && SettingsService.outputMode === "single")
                         || BrowserCastService.active
     }

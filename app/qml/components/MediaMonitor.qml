@@ -61,6 +61,10 @@ Item {
     property rect   cropRect: Qt.rect(0, 0, 1, 1)
     // Video only: restart at end (true) or play once + hold last frame (false).
     property bool   loop: true
+    // Video only: hold on the first frame that arrives instead of playing.
+    // An NDI output in stills-only mode sets it (NdiSender.h). The player
+    // itself keeps running for every other screen showing the video.
+    property bool   freeze: false
     // True once an uncropped image has finished decoding. LogoView waits on
     // it so a logo never fades in over an empty (black) frame.
     readonly property bool imageReady:
@@ -287,8 +291,26 @@ Item {
                 function onVideoFrameChanged() {
                     // An empty frame (sent on stop or a source change) has
                     // no size and doesn't count.
-                    if (root.sharedToken >= 0 && vo.videoSink.videoSize.width > 0)
+                    if (root.sharedToken >= 0 && vo.videoSink.videoSize.width > 0) {
                         vwrap._frameUrl = root.activeUrl
+                        if (root.freeze) Qt.callLater(vwrap._hold)
+                    }
+                }
+            }
+            // Freeze: let go of the player once a frame is up. The sink keeps
+            // the last frame it was given, so the picture stays. Deferred,
+            // because this runs inside the player's loop over its outputs.
+            function _hold() {
+                if (root.freeze && vo.videoSink && vwrap._frameUrl === root.activeUrl)
+                    MediaPlaybackService.detachOutput(vo.videoSink)
+            }
+            Connections {
+                target: root
+                function onFreezeChanged() {
+                    // Thawed: pick the running video back up.
+                    if (!root.freeze && root.sharedToken >= 0 && vo.videoSink)
+                        MediaPlaybackService.attachOutput(root.sharedToken, vo.videoSink)
+                    else if (root.freeze) vwrap._hold()
                 }
             }
 

@@ -47,6 +47,9 @@ qt_add_executable(crater
     src/NdiAbi.h
     src/NdiRenderer.cpp
     src/NdiRenderer.h
+    src/NdiRuntime.h
+    src/NdiSender.cpp
+    src/NdiSender.h
     src/RichTextHelper.cpp
     src/RichTextHelper.h
     # Restores OS window management (Win+Arrow snapping, the taskbar
@@ -269,6 +272,7 @@ qt_add_qml_module(crater
         qml/dialogs/settings/SearchSection.qml
         qml/dialogs/settings/MediaSection.qml
         qml/dialogs/settings/RemoteControlSection.qml
+        qml/dialogs/settings/NdiOutputCard.qml
         qml/dialogs/settings/NdiSection.qml
         qml/dialogs/settings/UpdatesSection.qml
         qml/dialogs/settings/ProfilesSection.qml

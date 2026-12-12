@@ -4,8 +4,11 @@
 import QtQuick
 import QtQuick.Layouts
 
-// NDI — Network Device Interface broadcast output.
-// Wired to NdiService: dynamic loading at startup, real send pipeline.
+// NDI — Network Device Interface broadcast outputs.
+// Wired to NdiService: dynamic loading at startup, real send pipeline, one
+// NdiSender per output. The main output always exists; "Add NDI output"
+// registers more (role "ndi" in OutputService), each its own source on the
+// network with its own theme, name and stills-only mode (NdiOutputCard).
 // Pixel-format + resolution are live (persisted in SettingsService, read by
 // NdiService at broadcast start). Audio stays Soon — it needs a capture
 // subsystem, not a toggle (no PCM tap exists; see NdiService.h header).
@@ -54,8 +57,7 @@ Item {
             //   • sending                         → bright brand
             // Caption text comes verbatim from NdiService.diagnostic so we
             // never invent a status string that diverges from runtime state.
-            // Tally pills (PGM / PVW) sit on the right edge while broadcasting
-            // and light up when receivers signal program / preview state.
+            // Tally (PGM / PVW) is per output, on each output's card below.
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredHeight: 40
@@ -72,7 +74,7 @@ Item {
                 Row {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
-                    anchors.right: tallyCluster.left
+                    anchors.right: parent.right
                     anchors.leftMargin: Theme.space.md
                     anchors.rightMargin: Theme.space.sm
                     spacing: Theme.space.sm
@@ -104,62 +106,6 @@ Item {
                     }
                 }
 
-                // Right cluster — tally pills. PGM = program (on-air, live red);
-                // PVW = preview (champagne). Visible only while broadcasting.
-                // When the corresponding tally bit is true the pill fills;
-                // otherwise it sits as a hollow chip so the operator can see
-                // where the indicator WOULD light up.
-                Row {
-                    id: tallyCluster
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.rightMargin: Theme.space.md
-                    spacing: Theme.space.xs
-                    visible: NdiService.sending
-
-                    Rectangle {
-                        width: pgmText.implicitWidth + Theme.space.sm * 2
-                        height: 20
-                        radius: 0
-                        color: NdiService.onProgram ? Theme.color.live : "transparent"
-                        border.color: NdiService.onProgram ? Theme.color.live
-                                                           : Theme.color.borderSubtle
-                        border.width: 1
-
-                        Text {
-                            id: pgmText
-                            anchors.centerIn: parent
-                            text: qsTr("PGM")
-                            color: NdiService.onProgram ? "#ffffff" : Theme.color.textTertiary
-                            font.family: Theme.font.monoFamily
-                            font.pixelSize: 10
-                            font.weight: Theme.font.weightSemiBold
-                            font.letterSpacing: 0.8
-                        }
-                    }
-
-                    Rectangle {
-                        width: pvwText.implicitWidth + Theme.space.sm * 2
-                        height: 20
-                        radius: 0
-                        color: NdiService.onPreview ? Theme.color.preview : "transparent"
-                        border.color: NdiService.onPreview ? Theme.color.preview
-                                                           : Theme.color.borderSubtle
-                        border.width: 1
-
-                        Text {
-                            id: pvwText
-                            anchors.centerIn: parent
-                            text: qsTr("PVW")
-                            color: NdiService.onPreview ? Theme.color.previewSubtle
-                                                        : Theme.color.textTertiary
-                            font.family: Theme.font.monoFamily
-                            font.pixelSize: 10
-                            font.weight: Theme.font.weightSemiBold
-                            font.letterSpacing: 0.8
-                        }
-                    }
-                }
             }
 
             // ── Get the runtime ──────────────────────────────────────────
@@ -192,16 +138,63 @@ Item {
             // ── BROADCAST ────────────────────────────────────────────────
             SettingsSectionHeader { title: qsTr("Broadcast") }
 
-            SettingRow {
-                title: qsTr("Enable NDI output")
-                description: qsTr("Broadcast projection as an NDI source on the local network")
-                ToggleSwitch {
-                    value: NdiService.sending
-                    enabled: NdiService.available
+            // One card per NDI output, the main one first.
+            Repeater {
+                model: NdiService.outputIds
+                delegate: NdiOutputCard {
+                    Layout.fillWidth: true
+                    outputId: modelData
+                }
+            }
+
+            // ── Add NDI output ───────────────────────────────────────────
+            // Registers at once with the next free source name, like Add
+            // output in Settings > Projection (a naming dialog would replace
+            // this page: AppState holds one activeModal). It starts with the
+            // others if NDI is on. Capped at four: each output renders its
+            // own scene, and past that a church PC runs out of room.
+            Item {
+                Layout.fillWidth: true
+                Layout.topMargin: Theme.space.sm
+                Layout.bottomMargin: Theme.space.sm
+                Layout.preferredHeight: 36
+                visible: NdiService.outputIds.length < 4
+
+                Row {
+                    id: addNdiRow
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.space.sm
                     opacity: NdiService.available ? 1.0 : 0.45
-                    onToggled: {
-                        if (NdiService.sending) NdiService.stop()
-                        else                    NdiService.start()
+                    AppIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: "plus"
+                        color: Theme.color.brand
+                        size: Theme.icon.sm
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("Add NDI output")
+                        color: Theme.color.brand
+                        font.family: Theme.font.family
+                        font.pixelSize: Theme.font.smallSize
+                        font.weight: Theme.font.weightMedium
+                    }
+                }
+                MouseArea {
+                    anchors.left: addNdiRow.left
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    width: addNdiRow.width
+                    enabled: NdiService.available
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        const name = NdiService.suggestStreamName()
+                        const id = OutputService.registerOutput(
+                            "ndi", qsTr("NDI %1").arg(NdiService.outputIds.length + 1))
+                        const s = NdiService.sender(id)
+                        if (s) s.streamName = name
                     }
                 }
             }
@@ -211,7 +204,7 @@ Item {
             // bar NDI button still turn it off and on for the session.
             SettingRow {
                 title: qsTr("Start NDI when Crater opens")
-                description: qsTr("The source is ready for OBS or vMix before the service starts")
+                description: qsTr("Every output switched on above is ready for OBS or vMix before the service starts")
                 dimmed: !NdiService.available
                 ToggleSwitch {
                     value: SettingsService.ndiStartOnLaunch
@@ -223,44 +216,8 @@ Item {
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.color.borderSubtle }
 
             SettingRow {
-                title: qsTr("Stream name")
-                Rectangle {
-                    width: 220; height: 30
-                    radius: 0
-                    color: Theme.color.canvas
-                    border.color: streamInput.activeFocus ? Theme.color.brand : Theme.color.borderStrong
-                    border.width: 1
-                    opacity: NdiService.available ? 1.0 : 0.45
-
-                    TextInput {
-                        id: streamInput
-                        anchors.fill: parent
-                        anchors.leftMargin: Theme.space.md
-                        anchors.rightMargin: Theme.space.md
-                        verticalAlignment: TextInput.AlignVCenter
-                        // One-way bind on focus so the operator's edit
-                        // doesn't fight a model write mid-keystroke.
-                        // onEditingFinished pushes the final value.
-                        text: NdiService.streamName
-                        color: Theme.color.textPrimary
-                        font.family: Theme.font.family
-                        font.pixelSize: Theme.font.smallSize
-                        enabled: NdiService.available
-                        selectByMouse: true
-                        onEditingFinished: {
-                            if (text !== NdiService.streamName) {
-                                NdiService.streamName = text
-                            }
-                        }
-                        HoverHandler { cursorShape: Qt.IBeamCursor }
-                    }
-                }
-            }
-            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.color.borderSubtle }
-
-            SettingRow {
                 title: qsTr("Pixel format")
-                description: qsTr("UYVY halves bandwidth; applies on next broadcast")
+                description: qsTr("For every NDI output. UYVY halves bandwidth; applies on next broadcast")
                 Combobox {
                     width: 220
                     searchable: false
@@ -273,7 +230,7 @@ Item {
 
             SettingRow {
                 title: qsTr("Resolution")
-                description: qsTr("Downscale the broadcast; applies on next broadcast")
+                description: qsTr("For every NDI output. Downscale the broadcast; applies on next broadcast")
                 Combobox {
                     width: 220
                     searchable: false
@@ -350,7 +307,7 @@ Item {
 
             SettingRow {
                 title: qsTr("Dual output mode")
-                description: qsTr("Render NDI with its own theme assignment. Costs slightly more GPU while broadcasting.")
+                description: qsTr("Render the main NDI output with its own theme assignment. Added outputs always have their own. Costs slightly more GPU while broadcasting.")
                 ToggleSwitch {
                     id: dualToggle
                     value: SettingsService.outputMode === "dual"

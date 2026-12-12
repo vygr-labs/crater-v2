@@ -47,6 +47,10 @@ Item {
     property int  mediaId: 0
     property real bgOpacity: 1.0
     property bool autoPlay: true
+    // Hold the video on one frame: show the first frame that arrives, then
+    // stop taking new ones. Full resolution, unlike the poster branch's
+    // thumbnail. An NDI output in stills-only mode sets it (NdiSender.h).
+    property bool freeze: false
 
     // Cache the lookup so we don't re-query MediaService on every binding
     // re-evaluation. Recompute only when mediaId changes.
@@ -221,8 +225,26 @@ Item {
                 function onVideoFrameChanged() {
                     // An empty frame (sent on stop or a source change) has
                     // no size and doesn't count.
-                    if (root.sharedToken >= 0 && vo.videoSink.videoSize.width > 0)
+                    if (root.sharedToken >= 0 && vo.videoSink.videoSize.width > 0) {
                         vo._frameUrl = root.activeUrl
+                        if (root.freeze) Qt.callLater(vo._hold)
+                    }
+                }
+            }
+            // Freeze: let go of the player once a frame is up. The sink keeps
+            // the last frame it was given, so the picture stays. Deferred,
+            // because this runs inside the player's loop over its outputs.
+            function _hold() {
+                if (root.freeze && vo.videoSink && vo._frameUrl === root.activeUrl)
+                    MediaPlaybackService.detachOutput(vo.videoSink)
+            }
+            Connections {
+                target: root
+                function onFreezeChanged() {
+                    // Thawed: pick the running video back up.
+                    if (!root.freeze && root.sharedToken >= 0 && vo.videoSink)
+                        MediaPlaybackService.attachOutput(root.sharedToken, vo.videoSink)
+                    else if (root.freeze) vo._hold()
                 }
             }
 

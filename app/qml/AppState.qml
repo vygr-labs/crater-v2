@@ -1867,6 +1867,14 @@ QtObject {
         }
     }
 
+    // True for an NDI output's id: the built-in "ndi" and the ones added in
+    // Settings > NDI ("ndi-2", "ndi-3"…, OutputService.registerOutput's
+    // "<role>-<n>" slugs).
+    function isNdiOutput(outputId) {
+        const id = String(outputId || "")
+        return id === "ndi" || id.indexOf("ndi-") === 0
+    }
+
     // Resolve the effective theme for a schedule item — three-tier priority:
     //   1. Per-item override stored on the item itself
     //   2. Per-output, PER-KIND theme pinned on the OutputBinding registered

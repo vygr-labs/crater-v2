@@ -30,6 +30,13 @@ Item {
 
     property string outputKind: "primary"
 
+    // Stills only: show what is live without motion. Slide changes cut,
+    // theme motion is off, and videos (backgrounds and items) hold one
+    // frame. Set by an NDI output's renderer in its low-resource mode, so
+    // the scene only changes when the slide does and the renderer can sit
+    // idle in between. See NdiSender.h.
+    property bool stillsOnly: false
+
     // Exposes the canvas-native render Item — NDI's grabber and any future
     // capture consumer points at this so they get full-resolution frames
     // regardless of how the scene is letterboxed into its host window.
@@ -44,7 +51,7 @@ Item {
     // every one of them into a cut.
     function _styleFor(type) {
         OutputService.outputs  // dep
-        if (SettingsService.reduceMotion) return "cut"
+        if (SettingsService.reduceMotion || stillsOnly) return "cut"
         return OutputService.transitionStyleFor(outputKind, type)
     }
     function _msFor(type) {
@@ -649,6 +656,7 @@ Item {
                     themeRevision: scene._themeRevision
                     passiveFadeMs: scene._clearMs
                     clearAll:      scene._clearAll
+                    stillsOnly:    scene.stillsOnly
                     opacity:       1
                 }
                 ProjectionContentLayer {
@@ -658,6 +666,7 @@ Item {
                     themeRevision: scene._themeRevision
                     passiveFadeMs: scene._clearMs
                     clearAll:      scene._clearAll
+                    stillsOnly:    scene.stillsOnly
                     opacity:       0
                 }
             }
@@ -702,6 +711,9 @@ Item {
                 id: logoView
                 anchors.fill: parent
                 active: scene._showLogo
+                // Stills only: a video logo holds one frame too. Its fade is
+                // already a cut (_logoMs goes through _styleFor).
+                freeze: scene.stillsOnly
                 // Wait for a picture logo to finish decoding before fading
                 // in, so the audience never sees the black matte first.
                 opacity: (scene._showLogo && logoView.ready) ? 1.0 : 0.0

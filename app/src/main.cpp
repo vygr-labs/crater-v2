@@ -50,7 +50,6 @@
 #include "UsageService.h"
 #include "MediaPlaybackService.h"
 #include "MediaTransport.h"
-#include "NdiRenderer.h"
 #include "NdiService.h"
 #include "PdfPageImageProvider.h"
 #include "ProjectionLayering.h"
@@ -885,27 +884,46 @@ int main(int argc, char* argv[])
         }
     }
 
-    // ─── Stage 6: wire the headless NDI renderer ────────────────────────
-    // Must come AFTER loadFromModule — the renderer shares the engine to
+    // ─── Stage 6: wire the headless NDI renderers ───────────────────────
+    // Must come AFTER loadFromModule — each renderer shares the engine to
     // resolve the Crater singletons (ProjectionService, SettingsService,
     // AppState, etc.). Loading Main.qml first ensures the Crater module
     // is registered so the inline scene QML in NdiRenderer can `import
-    // Crater`. NdiService.start() picks the headless path when
-    // SettingsService.useHeadlessNdi is true and this renderer's start()
-    // succeeds; otherwise it falls back to the legacy grabToImage path.
-    // The renderer instance lives for the app's lifetime — start/stop is
-    // gated by NdiService.
-    crater::NdiRenderer ndiRenderer(&engine);
-    ndiService.setRenderer(&ndiRenderer);
+    // Crater`. Each NDI output's sender picks the headless path when
+    // SettingsService.useHeadlessNdi is true and its renderer's start()
+    // succeeds; the built-in output otherwise falls back to the legacy
+    // grabToImage path. setEngine builds the built-in output's renderer
+    // now; outputs added in Settings > NDI build theirs on first start.
+    ndiService.setEngine(&engine);
+    // The renderers' scenes live in the engine, so they must be destroyed
+    // before it. This guard is declared after the engine, so it unwinds
+    // first.
+    struct NdiEngineGuard {
+        crater::NdiService& ndi;
+        ~NdiEngineGuard() { ndi.releaseEngine(); }
+    } ndiEngineGuard { ndiService };
+
+    // One sender per NDI output in the registry. The built-in "ndi" always
+    // has one; Settings > NDI adds and removes the rest through
+    // OutputService, and this keeps the senders in step.
+    const auto syncNdiOutputs = [&outputService, &ndiService] {
+        QStringList ids;
+        for (const crater::OutputBinding& b : outputService.outputs())
+            if (b.role == QStringLiteral("ndi")) ids.append(b.id);
+        ndiService.syncOutputs(ids);
+    };
+    syncNdiOutputs();
+    QObject::connect(&outputService, &crater::OutputService::outputsChanged,
+                     &ndiService, syncNdiOutputs);
     qInfo().noquote() << "[startup] NDI renderer ready, entering event loop: +"
                       << startupClock.elapsed() << "ms";
 
     // Start NDI with Crater (Settings > NDI > "Start NDI when Crater opens")
-    // so OBS or vMix can find the source before the service starts. Queued
+    // so OBS or vMix can find the sources before the service starts. Queued
     // to the first event-loop pass so the console paints first, and placed
-    // after setRenderer so the headless path is available. A failure only
-    // updates NdiService.diagnostic, which Settings > NDI shows. Nothing
-    // pops up at startup.
+    // after setEngine so the headless path is available. Starts every NDI
+    // output that is switched on. A failure only updates the diagnostics,
+    // which Settings > NDI shows. Nothing pops up at startup.
     if (settingsService.ndiStartOnLaunch() && ndiService.available())
         QTimer::singleShot(0, &ndiService, [&ndiService] { ndiService.start(); });
 
