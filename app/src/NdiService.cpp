@@ -6,7 +6,9 @@
 #include "NdiRenderer.h"
 
 #include <QByteArray>
+#include <QCoreApplication>
 #include <QDebug>
+#include <QGuiApplication>
 #include <QImage>
 #include <QLibrary>
 #include <QMetaObject>
@@ -147,6 +149,56 @@ NdiService::NdiService(QObject* parent)
     : QObject(parent)
     , m_impl(std::make_unique<Impl>())
 {
+    // Capture timer — fires at ~30 Hz. PreciseTimer because frame pacing
+    // matters: drift here shows up as choppy playback in OBS. We start
+    // the timer in start() and stop it in stop().
+    m_impl->captureTimer.setInterval(33);
+    m_impl->captureTimer.setTimerType(Qt::PreciseTimer);
+    connect(&m_impl->captureTimer, &QTimer::timeout,
+            this, [this]() { captureFrame(); });
+
+    loadRuntime(true);
+
+    // An operator who sees "runtime not found" goes off to install it and
+    // then switches back to Crater. Look again at that moment, so NDI turns
+    // on without a restart. A failed probe is a handful of dlopen misses.
+    if (auto* gui = qobject_cast<QGuiApplication*>(QCoreApplication::instance())) {
+        connect(gui, &QGuiApplication::applicationStateChanged, this,
+                [this](Qt::ApplicationState state) {
+                    if (state == Qt::ApplicationActive && !m_impl->available)
+                        recheckRuntime();
+                });
+    }
+}
+
+bool NdiService::recheckRuntime()
+{
+    if (m_impl->available) return true;
+    const QString before = m_impl->diagnostic;
+    // A runtime that loaded but failed its symbol check or initialise is
+    // let go, so a newer install at the same path is the one probed.
+    if (m_impl->lib.isLoaded()) m_impl->lib.unload();
+    const bool found = loadRuntime(false);
+    if (found) emit availableChanged();
+    if (m_impl->diagnostic != before) emit diagnosticChanged();
+    return found;
+}
+
+QUrl NdiService::runtimeDownloadUrl() const
+{
+    // NDI's short links to its own runtime installers (they redirect to
+    // downloads.ndi.tv). Linux has no runtime installer: the SDK carries it.
+#if defined(Q_OS_WIN)
+    return QUrl(QStringLiteral("https://ndi.link/NDIRedistV6"));
+#elif defined(Q_OS_MACOS)
+    return QUrl(QStringLiteral("https://ndi.link/NDIRedistV6Apple"));
+#else
+    return QUrl(QStringLiteral("https://ndi.video/for-developers/ndi-sdk/download/"));
+#endif
+}
+
+bool NdiService::loadRuntime(bool verbose)
+{
     // Locate the NDI runtime. We log each attempt so the log tells a clear
     // story when load still fails despite NDI being present.
     QStringList candidates;
@@ -233,7 +285,8 @@ NdiService::NdiService(QObject* parent)
                << QStringLiteral("/usr/local/lib/libndi.so.5");
 #endif
 
-    qInfo() << "NDI: probing for runtime library across" << candidates.size() << "candidate paths";
+    if (verbose)
+        qInfo() << "NDI: probing for runtime library across" << candidates.size() << "candidate paths";
     QString lastError;
     for (const QString& path : std::as_const(candidates)) {
         m_impl->lib.setFileName(path);
@@ -242,7 +295,8 @@ NdiService::NdiService(QObject* parent)
             break;
         }
         lastError = m_impl->lib.errorString();
-        qInfo().noquote() << "NDI:   miss" << path << "—" << lastError;
+        if (verbose)
+            qInfo().noquote() << "NDI:   miss" << path << "—" << lastError;
     }
 
     if (!m_impl->lib.isLoaded()) {
@@ -254,16 +308,20 @@ NdiService::NdiService(QObject* parent)
             "NDI_RUNTIME_DIR_V6 / V5 to the directory containing "
             "Processing.NDI.Lib.x64.dll.");
 #elif defined(Q_OS_MACOS)
+        // NDI Tools for Mac carries its own copy inside each app; the runtime
+        // other apps load is the separate installer Settings > NDI offers.
         m_impl->diagnostic = tr(
-            "NDI runtime not found. Install NDI Tools (ndi.video/tools) or set "
-            "NDI_RUNTIME_DIR_V6 to the directory containing libndi.dylib.");
+            "NDI runtime not found. Download it below, then come back to Crater.");
 #else
         m_impl->diagnostic = tr(
             "NDI runtime not found. Install the NDI SDK for Linux (ndi.video) or "
             "set NDI_RUNTIME_DIR_V6 to the directory containing libndi.so.6.");
 #endif
-        qWarning().noquote() << "NDI: all probe paths failed; last error =" << lastError;
-        return;
+        if (verbose)
+            qWarning().noquote() << "NDI: all probe paths failed; last error =" << lastError;
+        else
+            qInfo() << "NDI: runtime still not found";
+        return false;
     }
 
     // Required symbols.
@@ -284,7 +342,7 @@ NdiService::NdiService(QObject* parent)
         m_impl->diagnostic = tr(
             "NDI runtime found but required symbols missing — incompatible SDK version.");
         qWarning() << "NDI: failed to resolve one or more required entry points";
-        return;
+        return false;
     }
 
     // Optional symbols. Async send avoids UI-thread blocks when the
@@ -309,20 +367,13 @@ NdiService::NdiService(QObject* parent)
         m_impl->diagnostic = tr(
             "NDI runtime initialisation failed (unsupported CPU feature set?).");
         qWarning() << "NDI: NDIlib_initialize returned false";
-        return;
+        return false;
     }
 
     m_impl->available = true;
     m_impl->diagnostic = tr("NDI runtime ready");
     qInfo() << "NDI: runtime initialised";
-
-    // Capture timer — fires at ~30 Hz. PreciseTimer because frame pacing
-    // matters: drift here shows up as choppy playback in OBS. We start
-    // the timer in start() and stop it in stop().
-    m_impl->captureTimer.setInterval(33);
-    m_impl->captureTimer.setTimerType(Qt::PreciseTimer);
-    connect(&m_impl->captureTimer, &QTimer::timeout,
-            this, [this]() { captureFrame(); });
+    return true;
 }
 
 NdiService::~NdiService()

@@ -5,6 +5,7 @@
 
 #include <QObject>
 #include <QString>
+#include <QUrl>
 
 #include <memory>
 
@@ -78,6 +79,10 @@ class NdiService : public QObject
     // signals so QML bindings can react safely from the GUI thread.
     Q_PROPERTY(bool    onProgram    READ onProgram    NOTIFY onProgramChanged)
     Q_PROPERTY(bool    onPreview    READ onPreview    NOTIFY onPreviewChanged)
+    // NDI's own download for this platform's runtime installer. Settings
+    // > NDI offers it when `available` is false; the runtime is NDI's
+    // proprietary library, so Crater links to it instead of bundling it.
+    Q_PROPERTY(QUrl    runtimeDownloadUrl READ runtimeDownloadUrl CONSTANT)
 
 public:
     explicit NdiService(QObject* parent = nullptr);
@@ -91,8 +96,14 @@ public:
     QString diagnostic() const;
     bool    onProgram() const;
     bool    onPreview() const;
+    QUrl    runtimeDownloadUrl() const;
 
     void setStreamName(const QString& name);
+
+    // Looks for the runtime again when it was missing, so an install made
+    // while Crater is open takes effect without a restart. Also runs on its
+    // own each time Crater comes back to the foreground. Returns `available`.
+    Q_INVOKABLE bool recheckRuntime();
 
     // Begin broadcasting. Creates the NDI sender instance and starts the
     // capture timer. Returns false if the runtime isn't available, no
@@ -136,6 +147,7 @@ signals:
 
 private:
     struct SendJob;
+    bool loadRuntime(bool verbose);
 
     void captureFrame();
     // Headless path: invoked on NdiRenderer::frameReady. Queues the frame
