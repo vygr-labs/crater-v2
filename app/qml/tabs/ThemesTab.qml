@@ -665,9 +665,9 @@ Item {
                     // Bind id + pinned per iteration: a closure over the loop
                     // variables would have every row act on the last output.
                     entries.push({
-                        label: pinned ? qsTr("Unset for %1").arg(b.displayName)
-                                      : qsTr("Set for %1").arg(b.displayName),
+                        label: b.displayName,
                         iconName: b.role === "ndi" ? "radio" : "tv",
+                        checked: pinned,
                         action: (function(outId, isPinned) {
                             return function() {
                                 OutputService.setThemeIdFor(
@@ -949,8 +949,9 @@ Item {
                                   plan:      plan
                               })
                           } },
-                        // One parent row that opens a hover-flyout of the three
-                        // outputs, collapsing the former four "Set …" rows.
+                        // One parent row that opens a hover-flyout of the
+                        // outputs, each ticked when this theme is set for it;
+                        // picking a ticked one unsets it.
                         // "Primary HDMI" IS the default: it writes the per-kind
                         // default (ThemeService.setDefaultFor), which is what
                         // resolveItemTheme falls back to for the primary/audience
@@ -964,10 +965,9 @@ Item {
                         { label: qsTr("Set as default %1 theme").arg(modelData.kind),
                           iconName: "star",
                           submenu: [
-                              { label: tileRoot._isActiveDefault
-                                      ? qsTr("Unset for Primary HDMI")
-                                      : qsTr("Set for Primary HDMI"),
+                              { label: qsTr("Primary HDMI"),
                                 iconName: "monitor",
+                                checked: tileRoot._isActiveDefault,
                                 action: () => {
                                     // The default owns the primary output now,
                                     // so retire any per-output primary pin first
@@ -978,12 +978,13 @@ Item {
                                     ThemeService.setDefaultFor(modelData.kind,
                                         tileRoot._isActiveDefault ? 0 : modelData.id)
                                 } },
-                              { label: tileRoot._isNdi
-                                      ? qsTr("Unset for NDI Broadcast")
-                                      : (SettingsService.outputMode === "dual"
-                                          ? qsTr("Set for NDI Broadcast")
-                                          : qsTr("Set for NDI Broadcast (requires Dual output mode)")),
+                              { label: qsTr("NDI Broadcast"),
                                 iconName: "radio",
+                                checked: tileRoot._isNdi,
+                                // Single mode copies Primary to it, so it has
+                                // no theme of its own to set.
+                                detail: SettingsService.outputMode === "dual" || tileRoot._isNdi
+                                        ? "" : qsTr("Dual output only"),
                                 enabled: SettingsService.outputMode === "dual"
                                       || tileRoot._isNdi,
                                 action: () => {
