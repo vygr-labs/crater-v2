@@ -70,12 +70,15 @@ jobs:
           import os, re, pathlib
           p = pathlib.Path('CMakeLists.txt')
           text = p.read_text()
-          new = re.sub(
+          # subn counts matches, so a VERSION that's already the requested
+          # one (rebuilding a released version) passes; only a missing
+          # project(... VERSION ...) line fails.
+          new, n = re.subn(
               r'(project\(Crater\s+VERSION\s+)\d+\.\d+\.\d+',
               r'\g<1>' + os.environ['NEW_VERSION'],
               text, count=1)
-          if new == text:
-              raise SystemExit('CMakeLists.txt VERSION not replaced')
+          if n == 0:
+              raise SystemExit('CMakeLists.txt VERSION not found')
           p.write_text(new)
           PY
           echo ">>> CMakeLists.txt pinned to $NEW_VERSION"
