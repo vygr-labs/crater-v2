@@ -133,6 +133,8 @@ QtObject {
         countdownEndMode = endMode === "hide" ? "hide"
                          : countdownEndMessage.length > 0 ? "message" : "hold"
         _show("countdown")
+        // Already at zero: the tick never starts, so it cannot hide it.
+        if (countdownEndMode === "hide" && countdownDone) hide()
     }
 
     function startCountup() {

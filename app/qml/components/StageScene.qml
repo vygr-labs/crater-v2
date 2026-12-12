@@ -235,7 +235,9 @@ Item {
                 width: Math.min(implicitWidth,
                                 header.width * 0.35 - audienceLabel.implicitWidth - audience.spacing)
                 elide: Text.ElideRight
-                text: LiveMessages.text
+                // The overlay's clock would only repeat this display's own,
+                // perhaps in the other 12/24-hour format, so it just says so.
+                text: LiveMessages.mode === "clock" ? qsTr("Clock") : LiveMessages.text
                 color: stage._accent
                 font.family: Theme.font.family
                 font.pixelSize: stage._chromeSize
@@ -687,10 +689,12 @@ Item {
             visible: stage._kind === "image"
             source: stage._kind === "image" && stage._mediaPath.length > 0
                     ? "file:///" + stage._mediaPath : ""
+            // Same size everywhere, so every stage output and preview shares
+            // one decode through the image cache.
             sourceSize.height: 540
             fillMode: Image.PreserveAspectFit
             asynchronous: true
-            cache: false
+            retainWhileLoading: true
         }
 
         MediaTransport {
