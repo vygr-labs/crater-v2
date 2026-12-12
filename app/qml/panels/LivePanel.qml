@@ -233,7 +233,7 @@ Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth,
                                         bgChip.width - Theme.space.sm * 2 - Theme.icon.sm - 18 - Theme.space.xs * 2)
-                        text: qsTr("Background: %1").arg(AppState.serviceBackground
+                        text: qsTr("Service background: %1").arg(AppState.serviceBackground
                                                          ? AppState.serviceBackground.title : "")
                         elide: Text.ElideRight
                         color: Theme.color.textSecondary

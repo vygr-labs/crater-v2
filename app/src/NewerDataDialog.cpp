@@ -56,30 +56,28 @@ NewerDataChoice showNewerDataDialog(const QList<NewerData>& dbs)
     box.setIcon(QMessageBox::Warning);
     box.setWindowTitle(tr("Crater can't open your data"));
     box.setText(saver.isEmpty()
-        ? tr("Your songs, schedules and settings were saved by a newer version of "
-             "Crater than this one (%1).").arg(running)
-        : tr("Your songs, schedules and settings were saved by Crater %1, which is "
-             "newer than this one (%2).").arg(saver, running));
+        ? tr("Your Crater data was saved by a newer version of Crater than this "
+             "one (%1).").arg(running)
+        : tr("Your Crater data was saved by Crater %1, which is newer than this "
+             "one (%2).").arg(saver, running));
     box.setInformativeText(canRestore
         ? (saver.isEmpty()
-              ? tr("Install the latest Crater to carry on with them. Or open the copy "
+              ? tr("Install the latest Crater to carry on with it. Or open the copy "
                    "Crater kept from %1, before that update. Anything changed since is "
                    "set aside in a separate file, not deleted.").arg(copyDate)
-              : tr("Install Crater %1 or later to carry on with them. Or open the copy "
+              : tr("Install Crater %1 or later to carry on with it. Or open the copy "
                    "Crater kept from %2, before that update. Anything changed since is "
                    "set aside in a separate file, not deleted.").arg(saver, copyDate))
         : (saver.isEmpty()
-              ? tr("Install the latest Crater to open them. Nothing has been changed.")
-              : tr("Install Crater %1 or later to open them. Nothing has been changed.")
+              ? tr("Install the latest Crater to open it. Nothing has been changed.")
+              : tr("Install Crater %1 or later to open it. Nothing has been changed.")
                     .arg(saver)));
 
     QPushButton* download = box.addButton(
         saver.isEmpty() ? tr("Download Crater") : tr("Download Crater %1").arg(saver),
         QMessageBox::ActionRole);
     QPushButton* restore = canRestore
-        ? box.addButton(tr("Open Copy from %1")
-                            .arg(QLocale().toString(copyTime.date(), QLocale::ShortFormat)),
-                        QMessageBox::AcceptRole)
+        ? box.addButton(tr("Open Earlier Copy"), QMessageBox::AcceptRole)
         : nullptr;
     QPushButton* quit = box.addButton(tr("Quit"), QMessageBox::RejectRole);
     box.setDefaultButton(restore ? restore : download);
