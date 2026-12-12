@@ -711,6 +711,9 @@ Item {
                 id: logoView
                 anchors.fill: parent
                 active: scene._showLogo
+                // Stills only: a video logo holds one frame too. Its fade is
+                // already a cut (_logoMs goes through _styleFor).
+                freeze: scene.stillsOnly
                 // Wait for a picture logo to finish decoding before fading
                 // in, so the audience never sees the black matte first.
                 opacity: (scene._showLogo && logoView.ready) ? 1.0 : 0.0

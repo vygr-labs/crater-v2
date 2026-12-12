@@ -279,9 +279,17 @@ bool NdiService::loadRuntime(bool verbose)
 NdiService::~NdiService()
 {
     // Senders first: each joins its threads and destroys its send instance,
-    // which must happen before the runtime is torn down.
-    for (NdiSender* s : m_impl->senders) delete s;
-    m_impl->senders.clear();
+    // which must happen before the runtime is torn down. Stop them all while
+    // the list is whole (a stop re-reads the list through refreshAggregate),
+    // then take the list out before deleting, so nothing walks a sender
+    // that is already gone.
+    for (NdiSender* s : m_impl->senders) s->stop();
+    std::vector<NdiSender*> senders;
+    senders.swap(m_impl->senders);
+    for (NdiSender* s : senders) {
+        s->disconnect(this);
+        delete s;
+    }
     if (m_impl->available && m_impl->fn_destroy) m_impl->fn_destroy();
 }
 

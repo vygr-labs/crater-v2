@@ -50,6 +50,15 @@ std::unique_ptr<QSettings> craterSettings()
                                        QCoreApplication::applicationName());
 }
 
+// Status text. Kept in NdiService's translation context, where these
+// strings lived before senders split out, so the existing catalogs still
+// translate them; the new ones join that context too. Call sites wrap the
+// text in QT_TRANSLATE_NOOP so lupdate still extracts it.
+QString ndiTr(const char* text)
+{
+    return QCoreApplication::translate("crater::NdiService", text);
+}
+
 QString defaultStreamName(const QString& outputId)
 {
     if (outputId == QStringLiteral("ndi")) return QStringLiteral("Crater Live");
@@ -298,12 +307,12 @@ bool NdiSender::start()
     if (!useHeadless) {
         if (!isBuiltin) {
             setDiagnostic(wantHeadless
-                ? tr("This output's renderer could not start on this computer's graphics.")
-                : tr("This output needs the headless renderer (Settings > NDI > Rendering)."));
+                ? ndiTr(QT_TRANSLATE_NOOP("crater::NdiService", "This output's renderer could not start on this computer's graphics."))
+                : ndiTr(QT_TRANSLATE_NOOP("crater::NdiService", "This output needs the headless renderer (Settings > NDI > Rendering).")));
             return false;
         }
         if (!m_impl->sourceWindow) {
-            setDiagnostic(tr("NDI: no projection window registered"));
+            setDiagnostic(ndiTr(QT_TRANSLATE_NOOP("crater::NdiService", "NDI: no projection window registered")));
             return false;
         }
         qWarning() << "NDI: falling back to legacy grabToImage path";
@@ -319,7 +328,7 @@ bool NdiSender::start()
     m_impl->sender = rt->send_create(&create);
     if (!m_impl->sender) {
         if (useHeadless) m_impl->renderer->stop();
-        setDiagnostic(tr("NDI sender creation failed"));
+        setDiagnostic(ndiTr(QT_TRANSLATE_NOOP("crater::NdiService", "NDI sender creation failed")));
         return false;
     }
 
@@ -374,7 +383,7 @@ bool NdiSender::start()
         m_impl->tallyThread = std::thread([this]() { tallyLoop(); });
     }
 
-    setDiagnostic(tr("Broadcasting on local network as \"%1\"").arg(m_impl->streamName));
+    setDiagnostic(ndiTr(QT_TRANSLATE_NOOP("crater::NdiService", "Broadcasting on local network as \"%1\"")).arg(m_impl->streamName));
     emit sendingChanged();
     qInfo().noquote() << "NDI" << m_impl->outputId << ": broadcasting as"
                       << m_impl->streamName << "via"
