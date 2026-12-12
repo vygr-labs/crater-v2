@@ -157,7 +157,11 @@ Item {
                 Component.onCompleted: Qt.callLater(_showLoaded)
                 delegate: Item {
                     id: savedRow
-                    width: savedList.width
+                    // Clear of the scrollbar's lane while the list overflows,
+                    // so it never sits over the row's delete button
+                    // (as Combobox does).
+                    width: savedList.contentHeight > savedList.height
+                           ? savedList.width - Theme.size.scrollBar : savedList.width
                     height: 38
 
                     readonly property bool _loaded:
@@ -456,56 +460,56 @@ Item {
                         root.close()
                     }
                 }
-                }
             }
         }
+    }
 
-        // Inline component — keeps the action-item markup tight without leaking
-        // a separate file into the qrc index. Lives in the file scope so each
-        // declaration above stays a one-liner instead of a 20-line Item block.
-        component ActionItem : Item {
-            id: ai
-            property string iconName: ""
-            property string label: ""
-            property bool   emphasize: false
-            signal triggered()
+    // Inline component — keeps the action-item markup tight without leaking
+    // a separate file into the qrc index. Lives in the file scope so each
+    // declaration above stays a one-liner instead of a 20-line Item block.
+    component ActionItem : Item {
+        id: ai
+        property string iconName: ""
+        property string label: ""
+        property bool   emphasize: false
+        signal triggered()
 
-            width: parent ? parent.width : 0
-            height: visible ? 32 : 0
+        width: parent ? parent.width : 0
+        height: visible ? 32 : 0
 
-            Rectangle {
-                anchors.fill: parent
-                radius: 0
-                color: aiMa.containsMouse ? Theme.color.overlay : "transparent"
+        Rectangle {
+            anchors.fill: parent
+            radius: 0
+            color: aiMa.containsMouse ? Theme.color.overlay : "transparent"
 
-                Row {
-                    anchors.left: parent.left
-                    anchors.leftMargin: Theme.space.md
+            Row {
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.space.md
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space.md
+
+                AppIcon {
                     anchors.verticalCenter: parent.verticalCenter
-                    spacing: Theme.space.md
-
-                    AppIcon {
-                        anchors.verticalCenter: parent.verticalCenter
-                        name: ai.iconName
-                        size: Theme.icon.sm
-                        color: Theme.color.textSecondary
-                    }
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: ai.label
-                        color: Theme.color.textPrimary
-                        font.family: Theme.font.family
-                        font.pixelSize: Theme.font.bodySize
-                        font.weight: ai.emphasize ? Theme.font.weightMedium
-                                                  : Theme.font.weightRegular
-                    }
+                    name: ai.iconName
+                    size: Theme.icon.sm
+                    color: Theme.color.textSecondary
                 }
-                MouseArea {
-                    id: aiMa
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: ai.triggered()
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: ai.label
+                    color: Theme.color.textPrimary
+                    font.family: Theme.font.family
+                    font.pixelSize: Theme.font.bodySize
+                    font.weight: ai.emphasize ? Theme.font.weightMedium
+                                              : Theme.font.weightRegular
+                }
+            }
+            MouseArea {
+                id: aiMa
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: ai.triggered()
             }
         }
     }
