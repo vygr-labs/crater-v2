@@ -5,8 +5,8 @@ pragma Singleton
 import QtQuick
 
 // The stage display's timer: a service timer that counts up, or a countdown
-// for a sermon or a slot. The operator starts it from the top bar's Stage
-// timer menu and the stage display shows it beside the clock.
+// for a sermon or a slot. The operator starts it from the Stage dialog (the
+// top bar's Stage button) and the stage display shows it beside the clock.
 //
 // Session state, like AppState, so it is not saved: a timer left running
 // last Sunday means nothing this Sunday.
@@ -33,8 +33,14 @@ QtObject {
     // Negative once a countdown has run past zero.
     readonly property real remainingMs: durationMs - elapsedMs
     readonly property bool overtime: mode === "countdown" && remainingMs < 0
-    // The last two minutes of a countdown, so the stage can warn.
-    readonly property bool nearEnd: mode === "countdown" && remainingMs >= 0 && remainingMs <= 120000
+    // The last stretch of a countdown, so the stage can warn. How long is
+    // Settings > Projection > Stage display > Warn; 0 never warns.
+    readonly property real warnMs: {
+        const m = SettingsService.stageDisplay.warnMinutes
+        return (m === undefined ? 2 : m) * 60000
+    }
+    readonly property bool nearEnd: mode === "countdown" && warnMs > 0
+                                    && remainingMs >= 0 && remainingMs <= warnMs
 
     // What the stage display and the top bar show: "1:04:09", "12:30",
     // or "+0:45" once a countdown is over.
@@ -64,6 +70,27 @@ QtObject {
 
     function startCountdown(minutes) {
         _begin("countdown", Math.max(1, minutes) * 60000)
+    }
+
+    // Any length, to the second. Zero or less does nothing.
+    function startCountdownSeconds(seconds) {
+        const s = Math.floor(seconds || 0)
+        if (s <= 0) return
+        _begin("countdown", s * 1000)
+    }
+
+    // Down to a time of day (24-hour): today, or tomorrow if it has passed.
+    // Becomes an ordinary countdown of the time left, so pausing and
+    // starting again behave like any other.
+    function startCountdownUntil(hour, minute) {
+        const now = Date.now()
+        _begin("countdown", Math.max(1000, LiveMessages.untilTarget(hour, minute, now) - now))
+    }
+
+    // Starts again from the length it was given.
+    function restart() {
+        if (mode === "countdown") _begin("countdown", durationMs)
+        else if (mode === "elapsed") startElapsed()
     }
 
     function _begin(m, ms) {

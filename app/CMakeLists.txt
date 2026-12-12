@@ -110,6 +110,7 @@ set_source_files_properties(
     qml/AppState.qml
     qml/SearchFormat.qml
     qml/StageTimer.qml
+    qml/StageMessage.qml
     qml/LiveMessages.qml
     PROPERTIES QT_QML_SINGLETON_TYPE TRUE
 )
@@ -126,6 +127,7 @@ qt_add_qml_module(crater
         qml/Workspaces.qml
         qml/SearchFormat.qml
         qml/StageTimer.qml
+        qml/StageMessage.qml
         qml/LiveMessages.qml
         qml/ModalLayer.qml
         qml/GlobalSearchOverlay.qml
@@ -135,6 +137,8 @@ qt_add_qml_module(crater
 
         # ── Reusable control atoms ────────────────────────────────────
         qml/controls/AppIcon.qml
+        qml/controls/DigitField.qml
+        qml/controls/LineField.qml
         qml/controls/AppScrollBar.qml
         qml/controls/AppHScrollBar.qml
         qml/controls/HWheelArea.qml
@@ -246,6 +250,7 @@ qt_add_qml_module(crater
         qml/dialogs/ModalShell.qml
         qml/dialogs/SettingsDialog.qml
         qml/dialogs/SongEditorDialog.qml
+        qml/dialogs/StageDialog.qml
         qml/dialogs/ScheduleItemEditorDialog.qml
         qml/dialogs/NamingDialog.qml
         qml/dialogs/ConfirmDialog.qml

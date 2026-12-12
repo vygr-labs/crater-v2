@@ -8,8 +8,10 @@ import QtQuick
 // drawn over the audience output by LiveOverlayLayer. The operator drives it
 // from the Messages dialog (LiveMessagesDialog).
 //
-// Session state, like AppState and StageTimer, so nothing is saved: a message
-// left up last Sunday means nothing this Sunday.
+// What it shows is session state, like AppState and StageTimer: a message
+// left up last Sunday means nothing this Sunday. How it looks (position,
+// background, clock format) is set up once for a room, so that is kept, in
+// SettingsService.overlayStyle; change it through setStyle().
 //
 // It is kept apart from ProjectionService on purpose. The overlay is not the
 // live item, so going live, changing slide, clearing and the logo all leave
@@ -46,7 +48,8 @@ QtObject {
     // target minus now and never drifts.
     property real   countdownTargetMs: 0
     property string caption: ""
-    // "hold" stays on 00:00 at the end, "message" swaps to countdownEndMessage.
+    // At zero: "hold" stays on 00:00, "message" swaps to countdownEndMessage,
+    // "hide" takes the overlay down (a countdown to the start of a service).
     property string countdownEndMode: "hold"
     property string countdownEndMessage: ""
 
@@ -56,16 +59,19 @@ QtObject {
     property real _countupBankedMs: 0
     property real _countupStartedAt: 0
 
-    // ── Clock ───────────────────────────────────────────────────────────
-    property bool clock24h: false
-    property bool clockShowSeconds: false
-
-    // ── Placement ───────────────────────────────────────────────────────
+    // ── Look (saved) ────────────────────────────────────────────────────
     // position: "top" | "center" | "bottom"
     // background: "none" floats the text over the live content, "dim"
     // darkens the whole screen behind it, "solid" covers it completely.
-    property string position: "center"
-    property string background: "solid"
+    readonly property var    _style: SettingsService.overlayStyle
+    readonly property string position: _style.position || "center"
+    readonly property string background: _style.background || "solid"
+    readonly property bool   clock24h: _style.clock24h === true
+    readonly property bool   clockShowSeconds: _style.clockShowSeconds === true
+
+    function setStyle(key, value) {
+        SettingsService.setOverlayStyleValue(key, value)
+    }
 
     // ── Derived ─────────────────────────────────────────────────────────
     property real now: Date.now()
@@ -108,23 +114,24 @@ QtObject {
     }
 
     // Count down a length of time from now.
-    function startCountdown(totalSeconds, captionText, endMessage) {
+    function startCountdown(totalSeconds, captionText, endMessage, endMode) {
         _startCountdownTo(Date.now() + Math.max(0, Math.floor(totalSeconds || 0)) * 1000,
-                          captionText, endMessage)
+                          captionText, endMessage, endMode)
     }
 
     // Count down to a time of day (24-hour), today or tomorrow if it has
     // already passed.
-    function startCountdownUntil(hour, minute, captionText, endMessage) {
-        _startCountdownTo(untilTarget(hour, minute, Date.now()), captionText, endMessage)
+    function startCountdownUntil(hour, minute, captionText, endMessage, endMode) {
+        _startCountdownTo(untilTarget(hour, minute, Date.now()), captionText, endMessage, endMode)
     }
 
-    // An empty end message means hold at 00:00.
-    function _startCountdownTo(targetMs, captionText, endMessage) {
+    // An empty end message means hold at 00:00, unless endMode says "hide".
+    function _startCountdownTo(targetMs, captionText, endMessage, endMode) {
         countdownTargetMs = targetMs
         caption = String(captionText || "")
         countdownEndMessage = String(endMessage || "").trim()
-        countdownEndMode = countdownEndMessage.length > 0 ? "message" : "hold"
+        countdownEndMode = endMode === "hide" ? "hide"
+                         : countdownEndMessage.length > 0 ? "message" : "hold"
         _show("countdown")
     }
 
@@ -224,6 +231,12 @@ QtObject {
                  && (root.mode === "clock"
                      || (root.mode === "countup" && root.countupRunning)
                      || (root.mode === "countdown" && !root.countdownDone))
-        onTriggered: root.now = Date.now()
+        onTriggered: {
+            root.now = Date.now()
+            // The last tick of a countdown that ends by going away.
+            if (root.mode === "countdown" && root.countdownEndMode === "hide"
+                && root.countdownDone)
+                root.hide()
+        }
     }
 }

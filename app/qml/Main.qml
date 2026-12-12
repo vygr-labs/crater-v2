@@ -1068,6 +1068,18 @@ ApplicationWindow {
         }
     }
 
+    // Ctrl+Shift+T = open or close the stage display's timer and messages,
+    // gated the same way as Ctrl+Shift+M.
+    Shortcut {
+        sequence: "Ctrl+Shift+T"
+        enabled: AppState.workspaceMode === ""
+              && (AppState.activeModal === "" || AppState.activeModal === "stage")
+        onActivated: {
+            if (AppState.activeModal === "stage") AppState.closeModal()
+            else                                  AppState.openModal("stage", {})
+        }
+    }
+
     // Save the working schedule. Updates the currently loaded saved row if
     // there is one; otherwise prompts the operator for a name (Save As).
     Shortcut {

@@ -752,6 +752,26 @@ Item {
             // them, stored in SettingsService.stageDisplay.
             SettingsSectionHeader { title: qsTr("Stage Display") }
 
+            // What it looks like with the current settings and whatever is
+            // live. Laid out at a real screen size and scaled down.
+            Rectangle {
+                Layout.preferredWidth: 384
+                Layout.preferredHeight: 216
+                Layout.bottomMargin: Theme.space.md
+                color: "#08090c"
+                border.color: Theme.color.borderStrong
+                border.width: 1
+                clip: true
+                StageScene {
+                    width: 1280
+                    height: 720
+                    transformOrigin: Item.TopLeft
+                    scale: (parent.width - 2) / 1280
+                    x: 1
+                    y: 1
+                }
+            }
+
             Repeater {
                 model: [
                     { key: "showNext", title: qsTr("Show what is next"),
@@ -761,7 +781,9 @@ Item {
                     { key: "showClock", title: qsTr("Show the clock"),
                       description: qsTr("The time of day, top right") },
                     { key: "showTimer", title: qsTr("Show the timer"),
-                      description: qsTr("The service timer or countdown, started from Stage timer in the top bar") }
+                      description: qsTr("The service timer or countdown, started from Stage in the top bar") },
+                    { key: "showAudience", title: qsTr("Show what the audience sees"),
+                      description: qsTr("A countdown or message on the audience screen, as a tag at the top") }
                 ]
                 delegate: ColumnLayout {
                     Layout.fillWidth: true
@@ -794,6 +816,41 @@ Item {
                     ]
                     current: SettingsService.stageDisplay.textScale
                     onChanged: function(v) { SettingsService.setStageDisplayValue("textScale", v) }
+                }
+            }
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.color.borderSubtle }
+
+            SettingRow {
+                title: qsTr("Clock")
+                description: qsTr("Automatic follows this computer's time format")
+                SegmentedControl {
+                    width: 280
+                    height: 28
+                    options: [
+                        { value: "auto", label: qsTr("Automatic") },
+                        { value: "12h",  label: qsTr("12-hour") },
+                        { value: "24h",  label: qsTr("24-hour") }
+                    ]
+                    current: SettingsService.stageDisplay.clockFormat
+                    onChanged: function(v) { SettingsService.setStageDisplayValue("clockFormat", v) }
+                }
+            }
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.color.borderSubtle }
+
+            SettingRow {
+                title: qsTr("Countdown warning")
+                description: qsTr("The timer turns amber this long before zero")
+                SegmentedControl {
+                    width: 280
+                    height: 28
+                    options: [
+                        { value: 0, label: qsTr("Off") },
+                        { value: 1, label: qsTr("1 min") },
+                        { value: 2, label: qsTr("2 min") },
+                        { value: 5, label: qsTr("5 min") }
+                    ]
+                    current: SettingsService.stageDisplay.warnMinutes
+                    onChanged: function(v) { SettingsService.setStageDisplayValue("warnMinutes", v) }
                 }
             }
 

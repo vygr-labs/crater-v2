@@ -320,9 +320,20 @@ auto-advance → *Scripture & Song settings* (§🟡).
       `LiveOverlayLayer` (in `ProjectionScene`), opened from the TopBar
       **Messages** button or **Ctrl+Shift+M**. The stage display keeps its own
       `StageTimer`.
-  - [ ] Follow-ups: remember the operator's own message presets and look
-        across restarts; show the overlay on the stage display too; per-output
-        targeting (audience only, NDI only).
+  - [x] The overlay's look (position, background, clock format) is kept
+        across restarts (`SettingsService.overlayStyle`). A countdown can
+        hide itself at zero. The stage display shows what the overlay is
+        showing, as an "ON SCREEN" tag.
+  - [x] **Stage dialog** (top bar **Stage**, **Ctrl+Shift+T**): the stage
+        timer (countdown of any length, until a time of day, count up), and
+        messages to the stage only (`StageMessage`: a banner that flashes in
+        and stays until cleared), beside a live preview of the stage display.
+        Settings gains the stage clock format, the countdown warning time and
+        a preview. The stage shows both passages of split scripture, the
+        picture for an image, and a video's time left.
+  - [ ] Follow-ups: the operator's own message presets; per-output targeting
+        of the overlay (audience only, NDI only); the overlay's font following
+        the theme.
 
 ### Tier 2 — strong differentiators
 - [ ] **Live video input as a source.** Bring a camera / NDI / Syphon feed in as

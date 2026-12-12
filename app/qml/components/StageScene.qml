@@ -43,6 +43,17 @@ Item {
     readonly property bool _showClock: _opts.showClock !== false
     readonly property bool _showTimer: _opts.showTimer !== false && StageTimer.active
     readonly property real _scale: (_opts.textScale || 100) / 100
+    // What the audience overlay is showing (a countdown, a message), as a
+    // tag in the header: the speaker should know what the room can see.
+    readonly property bool _showAudience: _opts.showAudience !== false && LiveMessages.active
+    // "auto" follows the system's time format.
+    readonly property bool _clock12h: {
+        const f = _opts.clockFormat || "auto"
+        if (f === "12h") return true
+        if (f === "24h") return false
+        return /a/i.test(Qt.locale().timeFormat(Locale.ShortFormat))
+    }
+    readonly property string _clockPattern: _clock12h ? "h:mm AP" : "HH:mm"
 
     // ── Live state ──────────────────────────────────────────────────────
     // Read straight off ProjectionService, exactly like ProjectionScene.
@@ -82,6 +93,14 @@ Item {
     readonly property string _curSection: (_kind === "song" && _cur && _cur.label) || ""
 
     readonly property bool _hasLive: _kind.length > 0 && _pageCount > 0
+
+    // Media has no words to read. The body shows the picture, or what is
+    // playing and how long it has left, instead of an empty screen.
+    readonly property bool   _isMedia: _kind === "image" || _kind === "video" || _kind === "pdf"
+    readonly property string _mediaPath: (_item && _item.mediaPath) || ""
+
+    // Split-screen scripture carries both passages on every page.
+    readonly property bool _isSplit: !!(_cur && _cur.layout === "split")
     readonly property bool _blanked: _clear || _logo
 
     // ── What comes next ─────────────────────────────────────────────────
@@ -172,8 +191,8 @@ Item {
             id: liveLabel
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(0, parent.width - status.width - counter.width - timer.width
-                                  - clock.width - stage._pad * 4)
+            width: Math.max(0, parent.width - audience.width - status.width - counter.width
+                                  - timer.width - clock.width - stage._pad * 5)
             text: stage._curSection.length > 0
                   ? stage._itemTitle + "  ·  " + stage._curSection
                   : stage._itemTitle
@@ -189,6 +208,42 @@ Item {
         // screen believing their point is up. A tag up here says so without
         // covering the words, which stay readable through a blank: that is
         // the reason to blank in the first place.
+        // What the audience overlay shows right now: "ON SCREEN  04:32" for
+        // a countdown, or the start of a message.
+        Row {
+            id: audience
+            anchors.right: status.left
+            anchors.rightMargin: stage._pad
+            anchors.verticalCenter: parent.verticalCenter
+            visible: stage._showAudience
+            width: visible ? Math.min(implicitWidth, header.width * 0.35) : 0
+            spacing: Math.round(stage._pad * 0.4)
+            clip: true
+
+            Text {
+                id: audienceLabel
+                anchors.baseline: audienceValue.baseline
+                text: qsTr("ON SCREEN")
+                color: stage._dim
+                font.family: Theme.font.family
+                font.pixelSize: Math.round(stage._chromeSize * 0.7)
+                font.weight: Theme.font.weightBold
+                font.letterSpacing: 1
+            }
+            Text {
+                id: audienceValue
+                width: Math.min(implicitWidth,
+                                header.width * 0.35 - audienceLabel.implicitWidth - audience.spacing)
+                elide: Text.ElideRight
+                text: LiveMessages.text
+                color: stage._accent
+                font.family: Theme.font.family
+                font.pixelSize: stage._chromeSize
+                font.weight: Theme.font.weightSemiBold
+                font.features: { "tnum": 1 }
+            }
+        }
+
         Rectangle {
             id: status
             anchors.right: counter.left
@@ -224,10 +279,11 @@ Item {
             font.pixelSize: stage._chromeSize
         }
 
-        // The service timer or countdown, started from the console's Stage
-        // timer menu. Labelled, so twelve minutes left is never read as the
-        // time of day. Amber for the last two minutes of a countdown, red
-        // and counting up once it is over.
+        // The service timer or countdown, started from the Stage dialog.
+        // Labelled, so twelve minutes left is never read as the time of
+        // day. Amber near the end of a countdown (how near is Settings >
+        // Stage display > Countdown warning), red and counting up once it
+        // is over.
         Row {
             id: timer
             anchors.right: clock.left
@@ -289,7 +345,12 @@ Item {
 
             property string now: ""
             text: now
-            Component.onCompleted: now = Qt.formatDateTime(new Date(), "HH:mm")
+            function refresh() { now = Qt.formatDateTime(new Date(), stage._clockPattern) }
+            Component.onCompleted: refresh()
+            Connections {
+                target: stage
+                function on_ClockPatternChanged() { clock.refresh() }
+            }
 
             Timer {
                 // 15 s rather than 1 s: the display shows minutes, so a
@@ -299,7 +360,7 @@ Item {
                 interval: 15000
                 running: true
                 repeat: true
-                onTriggered: clock.now = Qt.formatDateTime(new Date(), "HH:mm")
+                onTriggered: clock.refresh()
             }
         }
     }
@@ -312,6 +373,48 @@ Item {
         // state shows across the whole width, not only in the tag.
         height: stage._blanked ? Math.max(2, Math.round(stage._pad / 5)) : 1
         color: stage._blanked ? stage._notesFg : stage._rule
+    }
+
+    // ── Message from the operator ───────────────────────────────────────
+    // "Wrap up", "Five minutes": sent from the Stage dialog, for this screen
+    // only. Light on dark so it is the brightest thing on the display, and
+    // it flashes when it arrives so a speaker looking at their notes still
+    // catches it. It stays until the operator clears it.
+    Rectangle {
+        id: messageBanner
+        anchors { top: headerRule.bottom; left: parent.left; right: parent.right }
+        anchors.topMargin: visible ? stage._pad : 0
+        anchors.leftMargin: stage._pad
+        anchors.rightMargin: stage._pad
+        visible: StageMessage.shown
+        height: visible ? messageText.height + stage._pad : 0
+        color: stage._text
+
+        Text {
+            id: messageText
+            anchors.centerIn: parent
+            width: parent.width - stage._pad * 2
+            text: StageMessage.text
+            color: stage._bg
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+            font.family: Theme.font.family
+            font.pixelSize: Math.round(stage._titleSize * 1.4)
+            font.weight: Theme.font.weightBold
+        }
+
+        SequentialAnimation {
+            id: flash
+            loops: 3
+            NumberAnimation { target: messageBanner; property: "opacity"; to: 0.15; duration: 220 }
+            NumberAnimation { target: messageBanner; property: "opacity"; to: 1.0;  duration: 220 }
+        }
+        Connections {
+            target: StageMessage
+            function onSendCountChanged() { flash.restart() }
+        }
     }
 
     // ── Footer: speaker notes and what is next ──────────────────────────
@@ -448,19 +551,29 @@ Item {
     Item {
         id: body
         anchors {
-            top: headerRule.bottom
+            top: messageBanner.visible ? messageBanner.bottom : headerRule.bottom
             left: parent.left
             right: parent.right
             bottom: footer.visible ? footer.top : parent.bottom
         }
         anchors.margins: stage._pad
-        visible: stage._hasLive
+        visible: stage._hasLive && !stage._isMedia
         clip: true
 
         // A presentation is a heading with points under it, read like a
         // page. Lyrics and scripture are centred, as on the audience screen.
         readonly property bool _isPage: stage._kind === "presentation"
-        readonly property string _html: stage._rich(stage._curText)
+        // Split scripture: both passages, each under its reference, one
+        // above the other. Side by side would halve the size they can read.
+        readonly property string _html: {
+            if (!stage._isSplit) return stage._rich(stage._curText)
+            const ref = function(r) {
+                return r ? "<span style=\"color:" + stage._accent + "\">"
+                           + stage._escape(r) + "</span><br>" : ""
+            }
+            return ref(stage._cur.ref) + stage._rich(stage._curText)
+                 + "<br><br>" + ref(stage._cur.refRight) + stage._rich(stage._cur.contentRight || "")
+        }
         readonly property real _titleRatio: 1.15
 
         property int _size: stage._bodyMax
@@ -549,6 +662,87 @@ Item {
                 font.family: Theme.font.family
                 font.pixelSize: body._size
                 font.weight: Theme.font.weightMedium
+            }
+        }
+    }
+
+    // ── Media: the picture, or what is playing ──────────────────────────
+    // An image is drawn small (a stage monitor does not need it sharp, and
+    // the decode is capped). A video is not decoded a second time: the
+    // stage shows its name and how long is left, read off the player the
+    // audience output is already running.
+    Item {
+        id: mediaPanel
+        anchors {
+            top: messageBanner.visible ? messageBanner.bottom : headerRule.bottom
+            left: parent.left
+            right: parent.right
+            bottom: footer.visible ? footer.top : parent.bottom
+        }
+        anchors.margins: stage._pad
+        visible: stage._hasLive && stage._isMedia
+
+        Image {
+            anchors.fill: parent
+            visible: stage._kind === "image"
+            source: stage._kind === "image" && stage._mediaPath.length > 0
+                    ? "file:///" + stage._mediaPath : ""
+            sourceSize.height: 540
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true
+            cache: false
+        }
+
+        MediaTransport {
+            id: stageTransport
+            source: stage._kind === "video" && stage._mediaPath.length > 0
+                    ? "file:///" + stage._mediaPath : ""
+        }
+
+        Column {
+            anchors.centerIn: parent
+            width: parent.width
+            visible: stage._kind !== "image"
+            spacing: Math.round(stage._pad * 0.5)
+
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: stage._kind === "video" ? qsTr("VIDEO") : qsTr("PDF")
+                color: stage._dim
+                font.family: Theme.font.family
+                font.pixelSize: stage._chromeSize
+                font.weight: Theme.font.weightBold
+                font.letterSpacing: 2
+            }
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: stage._itemTitle
+                color: stage._text
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                font.family: Theme.font.family
+                font.pixelSize: stage._titleSize
+                font.weight: Theme.font.weightBold
+            }
+            // Time left, counting down, so the person on stage knows when
+            // the clip ends and it is their turn.
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                visible: stage._kind === "video" && stageTransport.available
+                         && stageTransport.duration > 0
+                text: {
+                    const left = Math.max(0, stageTransport.duration - stageTransport.position)
+                    return qsTr("%1 left").arg(StageTimer._format(Math.ceil(left / 1000)))
+                }
+                color: stageTransport.playing ? stage._accent : stage._dim
+                font.family: Theme.font.family
+                font.pixelSize: Math.round(stage._bodyMax * 0.8)
+                font.weight: Theme.font.weightBold
+                font.features: { "tnum": 1 }
             }
         }
     }
