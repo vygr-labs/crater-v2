@@ -510,7 +510,8 @@ Rectangle {
             const id = workingTheme.duplicateNode(workspace.selectedNodeId)
             if (id) { workspace.selectedNodeId = id; workspace.saveToHistory() }
         } }
-    Shortcut { sequence: "Delete"
+    // Backspace on macOS: the key labelled "delete" there (see Main.qml).
+    Shortcut { sequences: Qt.platform.os === "osx" ? ["Delete", "Backspace"] : ["Delete"]
         enabled: !workspace.inputFocused && workspace.selectedNodeId !== ""
         onActivated: {
             workingTheme.removeNode(workspace.selectedNodeId)

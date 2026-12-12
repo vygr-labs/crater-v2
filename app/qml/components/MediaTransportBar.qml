@@ -57,7 +57,7 @@ Item {
     }
 
     function _tip(label, keys) {
-        return shortcutHints ? label + " (" + keys + ")" : label
+        return shortcutHints ? label + " (" + AppState.keyText(keys) + ")" : label
     }
 
     // ── Time formatting ─────────────────────────────────────────────────

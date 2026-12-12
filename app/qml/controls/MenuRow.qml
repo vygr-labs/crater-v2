@@ -146,7 +146,7 @@ Item {
             Text {
                 id: kbdText
                 anchors.centerIn: parent
-                text: rowData.kbd || ""
+                text: AppState.keyText(rowData.kbd || "")
                 color: Theme.color.textTertiary
                 font.family: Theme.font.monoFamily
                 font.pixelSize: 11
@@ -160,7 +160,7 @@ Item {
             anchors.right: parent.right
             anchors.rightMargin: Theme.space.md
             anchors.verticalCenter: parent.verticalCenter
-            text: rowData.detail || ""
+            text: AppState.keyText(rowData.detail || "")
             color: Theme.color.textTertiary
             font.family: Theme.font.family
             font.pixelSize: Theme.font.smallSize

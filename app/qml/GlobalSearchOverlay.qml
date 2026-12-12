@@ -895,8 +895,8 @@ ModalShell {
                 // Surface the ⇥ verse-switcher hint only when a multi-section
                 // song is focused — it's meaningless for every other row.
                 text: (root.currentRow && root.currentRow.type === "songs" && root.sectionCount > 1)
-                      ? qsTr("↑↓ Navigate   ·   ⇥ Verse   ·   ↵ Primary   ·   Ctrl+↵ Go Live   ·   Shift+↵ Schedule   ·   Esc Close")
-                      : qsTr("↑↓ Navigate   ·   ↵ Primary   ·   Ctrl+↵ Go Live   ·   Shift+↵ Schedule   ·   Esc Close")
+                      ? AppState.keyText(qsTr("↑↓ Navigate   ·   ⇥ Verse   ·   ↵ Primary   ·   Ctrl+↵ Go Live   ·   Shift+↵ Schedule   ·   Esc Close"))
+                      : AppState.keyText(qsTr("↑↓ Navigate   ·   ↵ Primary   ·   Ctrl+↵ Go Live   ·   Shift+↵ Schedule   ·   Esc Close"))
                 color: Theme.color.textTertiary
                 font.family: Theme.font.family
                 font.pixelSize: Theme.font.smallSize
