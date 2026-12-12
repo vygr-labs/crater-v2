@@ -9,6 +9,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
+#include <QDateTime>
 #include <QFileInfo>
 #include <QStandardPaths>
 #include <QTest>
@@ -229,7 +230,9 @@ private slots:
                  app + QStringLiteral(".backup-pre-v%1.sqlite").arg(m_appHighest + 1));
         QVERIFY(newer.first().backupTime.isValid());
 
-        const QString aside = crater::restoreBackup(newer.first());
+        const QStringList asides = crater::restoreBackups(newer);
+        QCOMPARE(asides.size(), 1);
+        const QString aside = asides.first();
         QVERIFY(QFile::exists(aside));
 
         crater::runAllMigrations();
@@ -266,10 +269,71 @@ private slots:
 
         const auto newer = crater::findNewerData();
         QCOMPARE(newer.size(), 1);
-        QVERIFY_THROWS_EXCEPTION(std::runtime_error, crater::restoreBackup(newer.first()));
+        QVERIFY_THROWS_EXCEPTION(std::runtime_error, crater::restoreBackups(newer));
         QCOMPARE(userVersion(app), m_appHighest + 1);
         QCOMPARE(meta(app, QStringLiteral("saved_by")), QStringLiteral("1.2.0"));
         QCOMPARE(QDir(m_dataDir).entryList({ QStringLiteral("*.newer-v*") }, QDir::Files).size(), 0);
+        QCOMPARE(QDir(m_dataDir).entryList({ QStringLiteral("*.restoring*") }, QDir::Files).size(), 0);
+    }
+
+    // Two databases newer, one good backup and one damaged: neither is
+    // swapped. A half-restored set would look like lost data.
+    void restoreIsAllOrNothing()
+    {
+        freshDataDir();
+        crater::runAllMigrations();
+        const QString app   = DbPaths::appDbPath();
+        const QString songs = DbPaths::songsDbPath();
+        const qint64 songsV = userVersion(songs);
+        // Databases are restored bibles, songs, app: the good songs copy
+        // goes first, so a per-database restore would already have swapped
+        // it when the app copy fails.
+        const QString appBackup = app + QStringLiteral(".backup-pre-v%1.sqlite").arg(m_appHighest + 1);
+        copyAsBackup(app, appBackup);
+        copyAsBackup(songs, songs + QStringLiteral(".backup-pre-v%1.sqlite").arg(songsV + 1));
+        makeNewer(app, m_appHighest + 1, QStringLiteral("1.2.0"), m_appHighest + 1);
+        makeNewer(songs, songsV + 1, QStringLiteral("1.2.0"), songsV + 1);
+        {
+            QFile f(appBackup);
+            QVERIFY(f.open(QIODevice::ReadWrite));
+            f.seek(4096);
+            f.write(QByteArray(int(f.size() - 4096), '\xA5'));
+        }
+
+        const auto newer = crater::findNewerData();
+        QCOMPARE(newer.size(), 2);
+        QVERIFY_THROWS_EXCEPTION(std::runtime_error, crater::restoreBackups(newer));
+        QCOMPARE(userVersion(app), m_appHighest + 1);
+        QCOMPARE(userVersion(songs), songsV + 1);
+        QCOMPARE(QDir(m_dataDir).entryList({ QStringLiteral("*.newer-v*") }, QDir::Files).size(), 0);
+        QCOMPARE(QDir(m_dataDir).entryList({ QStringLiteral("*.restoring*") }, QDir::Files).size(), 0);
+    }
+
+    // The copy the person expects back is the most recent one, even when an
+    // older backup sits at a higher schema (taken before an earlier rollback).
+    void mostRecentBackupWins()
+    {
+        freshDataDir();
+        crater::runAllMigrations();
+        const QString app = DbPaths::appDbPath();
+        const QString older = app + QStringLiteral(".backup-pre-v%1.sqlite").arg(m_appHighest + 1);
+        const QString recent = app + QStringLiteral(".backup-pre-v%1.sqlite").arg(m_appHighest + 2);
+        copyAsBackup(app, older);
+        copyAsBackup(app, recent);
+        // The recent copy is a schema behind (made by a build one step older).
+        { Connection conn(recent); conn.setUserVersion(m_appHighest - 1); }
+        {
+            QFile o(older), r(recent);
+            QVERIFY(o.open(QIODevice::ReadWrite));
+            QVERIFY(o.setFileTime(QDateTime::currentDateTime().addMonths(-9), QFileDevice::FileModificationTime));
+            QVERIFY(r.open(QIODevice::ReadWrite));
+            QVERIFY(r.setFileTime(QDateTime::currentDateTime().addDays(-1), QFileDevice::FileModificationTime));
+        }
+        makeNewer(app, m_appHighest + 2, QStringLiteral("1.3.0"), m_appHighest + 2);
+
+        const auto newer = crater::findNewerData();
+        QCOMPARE(newer.size(), 1);
+        QCOMPARE(newer.first().backupPath, recent);
     }
 };
 

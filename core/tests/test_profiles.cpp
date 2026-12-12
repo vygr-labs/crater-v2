@@ -1032,6 +1032,39 @@ private slots:
         QCOMPARE(readFile(DbPaths::relocate(photoPath, DbPaths::mediaDirIn(dst))), x.photoBytes);
     }
 
+    // A row's own background (Media tab > Use as Background) is a picture
+    // the schedule uses: it travels in the file and points at its new id.
+    void testScheduleFileCarriesARowBackground()
+    {
+        const QString src = root(QStringLiteral("sched-bg-src"));
+        const SchedSource x = seedScheduleSource(src);
+        QJsonObject song = x.items[0].toObject();
+        song.insert(QStringLiteral("backgroundMediaId"), x.photoId);
+        const QJsonArray items{ song };   // the photo is used only as a background
+        const QString file = root(QStringLiteral("bg.craterschedule"));
+        const auto ex = exportSched(src, items, true, file);
+        QVERIFY2(ex.ok, qPrintable(ex.error));
+
+        const QString dst = root(QStringLiteral("sched-bg-dst"));
+        QString err;
+        QVERIFY2(profile::initProfileRoot(dst, &err), qPrintable(err));
+        // Something already in the library, so the photo can't keep its id
+        // by coincidence.
+        {
+            Connection c(DbPaths::appDbPathIn(dst));
+            c.exec(u"INSERT INTO media (path, title, type, added_at) VALUES ('/x/a.png', 'Existing', 'image', 1)");
+            c.exec(u"INSERT INTO media (path, title, type, added_at) VALUES ('/x/b.png', 'Existing 2', 'image', 1)");
+        }
+        const auto im = profile::importArchive(file, profile::kSchedulePartMask, dst, false, staging());
+        QVERIFY2(im.ok, qPrintable(im.error));
+
+        Connection app(DbPaths::appDbPathIn(dst), crater::db::OpenMode::ReadOnly);
+        const qint64 photoId = scalar(app, QStringLiteral("SELECT id FROM media WHERE title = 'Photo'"));
+        QVERIFY(photoId > 0);
+        const QJsonArray got = scheduleItems(app, im.scheduleIds.first());
+        QCOMPARE(got[0].toObject().value("backgroundMediaId").toVariant().toLongLong(), photoId);
+    }
+
     void testScheduleFileWithoutMediaMatchesOrDrops()
     {
         const QString src = root(QStringLiteral("sched-src2"));

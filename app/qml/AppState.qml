@@ -906,6 +906,8 @@ QtObject {
         const old = items[selectedScheduleIndex]
         const row = Object.assign({}, next, { id: old.id })
         if (old.themeId) row.themeId = old.themeId
+        if (old.backgroundMediaId) row.backgroundMediaId = old.backgroundMediaId
+        delete row.liveBackgroundId
         if (old.titleOverride) {
             row.title = old.title
             row.titleOverride = true
@@ -3038,6 +3040,8 @@ QtObject {
                 const next = Object.assign({}, item)
                 next.id = old.id
                 if (old.themeId) next.themeId = old.themeId
+                if (old.backgroundMediaId) next.backgroundMediaId = old.backgroundMediaId
+                delete next.liveBackgroundId
                 if (old.titleOverride) {
                     next.title = old.title
                     next.titleOverride = true
@@ -3050,6 +3054,12 @@ QtObject {
         // A pick whose row has gone (deleted, schedule cleared) is dropped,
         // so a later Add to Schedule appends as normal.
         if (passageRepickId && !passageRepickActive) cancelPassageRepick()
+        // A Preview mirror of the live item carries the background it went
+        // out with; that is a fact about that go-live, not part of the item.
+        if (item.liveBackgroundId !== undefined) {
+            item = Object.assign({}, item)
+            delete item.liveBackgroundId
+        }
         ScheduleService.addItem(item)
         // selectScheduleItem keeps the multi-set in sync with the primary
         // index and clears any active library-preview override.

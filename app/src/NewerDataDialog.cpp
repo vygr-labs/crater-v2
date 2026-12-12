@@ -92,7 +92,7 @@ NewerDataChoice showNewerDataDialog(const QList<NewerData>& dbs)
         if (!restore || box.clickedButton() != restore) return NewerDataChoice::Quit;
 
         try {
-            for (const NewerData& d : dbs) restoreBackup(d);
+            restoreBackups(dbs);
             return NewerDataChoice::Restored;
         } catch (const std::exception& e) {
             qCritical().noquote() << "Restoring the pre-upgrade copy failed:" << e.what();

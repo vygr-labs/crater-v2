@@ -6,6 +6,7 @@
 #include <QDateTime>
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 #include <stdexcept>
 
@@ -51,11 +52,12 @@ void runAllMigrations();
 // The databases runAllMigrations() would refuse. Reads only.
 QList<NewerData> findNewerData();
 
-// Puts `db`'s backup in its place, so this build can open it. The newer
-// database is not deleted: it is renamed aside, write-ahead log and all, to
-// `<path>.newer-v<N>-<time>.sqlite`, which this returns. The copy is checked
-// before it is kept; on any failure everything is put back as it was and a
-// std::runtime_error says why.
-QString restoreBackup(const NewerData& db);
+// Puts each database's backup in its place, so this build can open them.
+// All or nothing: every backup is copied and checked before any database is
+// swapped, and a failed swap undoes the earlier ones. The newer databases are
+// not deleted: each is renamed aside, write-ahead log and all, to
+// `<path>.newer-v<N>-<time>.sqlite` (returned, in order). On any failure
+// everything is as it was and a std::runtime_error says why.
+QStringList restoreBackups(const QList<NewerData>& databases);
 
 }  // namespace crater

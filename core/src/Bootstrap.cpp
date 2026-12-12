@@ -51,9 +51,10 @@ qint64 headerUserVersion(const QString& path)
     return qFromBigEndian<qint32>(head.constData() + 60);
 }
 
-// The newest backup Migrator left beside `path` that a build knowing up to
-// `knownVersion` can open: the highest schema at or under it, the most recent
-// file on a tie.
+// The most recent backup Migrator left beside `path` that a build knowing up
+// to `knownVersion` can open. Most recent, not highest schema: after a
+// rollback that ran for months, an old backup at a higher schema holds
+// stale data, and the newest copy is the one the person expects back.
 void findBackup(NewerData& d)
 {
     const QFileInfo info(d.path);
@@ -65,7 +66,8 @@ void findBackup(NewerData& d)
         const qint64 v = headerUserVersion(candidate);
         if (v <= 0 || v > d.knownVersion) continue;
         const QDateTime when = QFileInfo(candidate).lastModified();
-        if (v > bestVersion || (v == bestVersion && when > d.backupTime)) {
+        if (d.backupPath.isEmpty() || when > d.backupTime
+            || (when == d.backupTime && v > bestVersion)) {
             bestVersion  = v;
             d.backupPath = candidate;
             d.backupTime = when;
@@ -103,55 +105,100 @@ QList<NewerData> findNewerData()
     return out;
 }
 
-QString restoreBackup(const NewerData& d)
+QStringList restoreBackups(const QList<NewerData>& dbs)
 {
-    if (d.backupPath.isEmpty())
-        throw std::runtime_error("no backup to restore");
-    const qint64 backupVersion = headerUserVersion(d.backupPath);
-    if (backupVersion <= 0 || backupVersion > d.knownVersion)
-        throw std::runtime_error("the backup can't be opened by this version");
-
-    const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
-    const QString aside = QStringLiteral("%1.newer-v%2-%3.sqlite").arg(d.path).arg(d.dataVersion).arg(stamp);
-
-    // Rename the database with its write-ahead log and shared-memory file,
-    // keeping their suffixes, so the set-aside copy still opens as a whole.
-    // A -wal left at the old name would be replayed into the backup.
-    QStringList moved;
-    auto putBack = [&] {
-        for (const char* sfx : kSidecars) QFile::remove(d.path + QLatin1String(sfx));
-        for (const QString& sfx : moved) QFile::rename(aside + sfx, d.path + sfx);
+    // All or nothing, in two passes. First every backup is copied beside its
+    // database and checked there, touching nothing live. Only when all of
+    // them pass is each database swapped for its copy, and a swap that fails
+    // undoes the ones before it. A half-restored set (an old song library
+    // under new schedules) would look like lost data to the person who chose
+    // this, and the newer version would later migrate the old copy anyway.
+    struct Staged {
+        const NewerData* db;
+        QString          staged;   // the checked copy, beside the database
+        QString          aside;    // where the newer database goes
+        QStringList      moved;    // the suffixes actually renamed aside
+        bool             placed = false;
     };
-    for (const char* sfx : kSidecars) {
-        const QString s = QLatin1String(sfx);
-        if (!QFile::exists(d.path + s)) continue;
-        if (!QFile::rename(d.path + s, aside + s)) {
-            putBack();
-            throw std::runtime_error(QStringLiteral("could not move %1 aside").arg(d.path + s).toStdString());
+    QList<Staged> work;
+    const QString stamp = QDateTime::currentDateTime().toString(QStringLiteral("yyyyMMdd-HHmmss"));
+
+    auto removeWithSidecars = [](const QString& path) {
+        for (const char* sfx : kSidecars) QFile::remove(path + QLatin1String(sfx));
+    };
+    auto dropStaged = [&] {
+        for (const Staged& w : work) removeWithSidecars(w.staged);
+    };
+
+    // ── Pass 1: copy and check, beside the live files ──────────────────
+    for (const NewerData& d : dbs) {
+        if (d.backupPath.isEmpty()) { dropStaged(); throw std::runtime_error("no backup to restore"); }
+        const qint64 v = headerUserVersion(d.backupPath);
+        if (v <= 0 || v > d.knownVersion) {
+            dropStaged();
+            throw std::runtime_error("the backup can't be opened by this version");
         }
-        moved.append(s);
+        Staged w{ &d, d.path + QStringLiteral(".restoring"),
+                  QStringLiteral("%1.newer-v%2-%3.sqlite").arg(d.path).arg(d.dataVersion).arg(stamp), {} };
+        removeWithSidecars(w.staged);   // a leftover from an interrupted restore
+        work.append(w);
+        if (!QFile::copy(d.backupPath, w.staged)) {
+            dropStaged();
+            throw std::runtime_error(QStringLiteral("could not copy %1").arg(d.backupPath).toStdString());
+        }
+        QFile(w.staged).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ReadUser | QFile::WriteUser);
+        try {
+            db::Connection conn(w.staged, db::OpenMode::ReadWrite, QStringLiteral("Restore"));
+            auto check = conn.prepare(u"PRAGMA quick_check");
+            const QString verdict = check.step() ? check.columnText(0) : QString();
+            if (verdict != QLatin1String("ok"))
+                throw db::Error(QStringLiteral("the %1 backup is damaged (%2)").arg(d.name, verdict));
+        } catch (const db::Error& e) {
+            dropStaged();
+            throw std::runtime_error(e.message().toStdString());
+        }
     }
 
-    if (!QFile::copy(d.backupPath, d.path)) {
-        putBack();
-        throw std::runtime_error(QStringLiteral("could not copy %1").arg(d.backupPath).toStdString());
+    // ── Pass 2: swap. Same folder, so each step is a rename ─────────────
+    // Undo removes only what this function put in place and renames back
+    // only what it moved: a rename that failed left the original where it
+    // was, and it must not be touched.
+    auto undo = [&] {
+        for (Staged& w : work) {
+            const QString& path = w.db->path;
+            if (w.placed) removeWithSidecars(path);
+            for (const QString& sfx : std::as_const(w.moved)) QFile::rename(w.aside + sfx, path + sfx);
+        }
+        dropStaged();
+    };
+    for (Staged& w : work) {
+        const QString& path = w.db->path;
+        // The database with its write-ahead log and shared-memory file,
+        // keeping their suffixes, so the set-aside copy still opens whole.
+        // A -wal left at the old name would be replayed into the backup.
+        for (const char* sfx : kSidecars) {
+            const QString s = QLatin1String(sfx);
+            if (!QFile::exists(path + s)) continue;
+            if (!QFile::rename(path + s, w.aside + s)) {
+                undo();
+                throw std::runtime_error(QStringLiteral("could not move %1 aside").arg(path + s).toStdString());
+            }
+            w.moved.append(s);
+        }
+        if (!QFile::rename(w.staged, path)) {
+            undo();
+            throw std::runtime_error(QStringLiteral("could not put the copy in place of %1").arg(path).toStdString());
+        }
+        w.placed = true;
     }
-    QFile(d.path).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ReadUser | QFile::WriteUser);
 
-    try {
-        db::Connection conn(d.path, db::OpenMode::ReadWrite, QStringLiteral("Restore"));
-        auto check = conn.prepare(u"PRAGMA quick_check");
-        const QString verdict = check.step() ? check.columnText(0) : QString();
-        if (verdict != QLatin1String("ok"))
-            throw db::Error(QStringLiteral("the backup is damaged (%1)").arg(verdict));
-    } catch (const db::Error& e) {
-        putBack();
-        throw std::runtime_error(e.message().toStdString());
+    QStringList asides;
+    for (const Staged& w : work) {
+        qInfo().noquote() << "Restored" << w.db->name << "from" << w.db->backupPath
+                          << "; the newer data is kept at" << w.aside;
+        asides.append(w.aside);
     }
-
-    qInfo().noquote() << "Restored" << d.name << "from" << d.backupPath
-                      << "(v" << backupVersion << "); the newer data is kept at" << aside;
-    return aside;
+    return asides;
 }
 
 void runAllMigrations()
