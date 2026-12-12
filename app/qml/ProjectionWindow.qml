@@ -80,11 +80,15 @@ Window {
     // other displays (Settings > Output display set to the console's
     // screen). Compared by name because Qt.application.screens hands out
     // screen-info wrappers rather than the QScreen objects Window.screen
-    // reports, so identity is not a safe test. Names are unique per display.
+    // reports, so identity is not a safe test. Names alone are not unique
+    // either: on Windows a screen's name is its model, so a console monitor
+    // and a projector monitor of the same model match by name. Two screens
+    // never share a position on the desktop, so that settles it.
     readonly property bool _onConsoleScreen: {
         const c = consoleWindow ? consoleWindow.screen : null
         const t = _targetScreen
-        return !!(c && t && c.name === t.name)
+        return !!(c && t && c.name === t.name
+                  && c.virtualX === t.virtualX && c.virtualY === t.virtualY)
     }
 
     // The question every shared-display safety rule below actually asks:

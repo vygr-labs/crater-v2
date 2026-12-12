@@ -718,7 +718,7 @@ Rectangle {
                     const s = screens[i]
                     const idx = i
                     items.push({
-                        label: s.name + (s.isPrimary ? qsTr(" (primary)") : ""),
+                        label: (s.label || s.name) + (s.isPrimary ? qsTr(" (primary)") : ""),
                         iconName: (OutputService.selectedScreenIndex === i)
                                     ? "check" : "monitor",
                         detail: s.geometry.width + "x" + s.geometry.height,

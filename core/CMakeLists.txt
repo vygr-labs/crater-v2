@@ -68,6 +68,7 @@ add_library(crater-core STATIC
     src/TransparentVideo.cpp
     src/FontService.cpp
     src/OutputService.cpp
+    src/ScreenMatch.cpp
     src/ProjectionService.cpp
     src/SettingsService.cpp
     src/ProfileService.cpp
@@ -89,6 +90,7 @@ add_library(crater-core STATIC
     include/crater/MediaService.h
     include/crater/FontService.h
     include/crater/OutputService.h
+    include/crater/ScreenMatch.h
     include/crater/ProjectionService.h
     include/crater/SettingsService.h
     include/crater/ProfileService.h
