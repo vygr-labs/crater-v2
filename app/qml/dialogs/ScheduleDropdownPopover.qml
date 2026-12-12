@@ -2,6 +2,7 @@
 // Copyright (C) 2024-2026 Eyetu Kingsley. Part of Crater, see LICENSE and NOTICE.
 
 import QtQuick
+import QtQuick.Controls.Basic
 
 // Schedule dropdown — opens under the TopBar's "Schedule" pill button.
 // Lists ScheduleService.savedSchedules with hover-revealed rename + delete
@@ -12,6 +13,10 @@ import QtQuick
 //     (.craterschedule, see ScheduleFileDialog)
 //   - "Close loaded schedule" (only when a schedule is loaded)
 //   - "New empty schedule" (clears working items + loaded pointer)
+//
+// The saved list scrolls and the actions stay pinned below it, so the popover
+// never runs past the window: a church with a year of saved services must
+// still reach "New empty schedule".
 //
 // Implemented bespoke (not via PopoverMenu) because PopoverMenu's flat model
 // can't express per-row hover affordances. Visual chrome mirrors PopoverMenu
@@ -125,11 +130,38 @@ Item {
             spacing: 2
 
             // ── Saved schedules ─────────────────────────────────────────
-            Repeater {
+            // Gets the height left below the Schedule button after the
+            // actions (at least three rows, when the popover slides up to
+            // make room), and scrolls past that.
+            ListView {
+                id: savedList
+                width: contents.width
+                readonly property real _room: root.height - root.anchorY - 8 - Theme.space.sm * 2
+                                              - actionsCol.implicitHeight - emptyState.height
+                                              - contents.spacing * 2
+                height: Math.min(contentHeight, Math.max(38 * 3, _room))
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
                 model: ScheduleService.savedSchedules
+                ScrollBar.vertical: AppScrollBar {}
+                // Open on the loaded schedule, wherever it sits in the list.
+                // A tick late: on completion the list hasn't its height yet.
+                function _showLoaded() {
+                    const list = ScheduleService.savedSchedules
+                    for (let i = 0; i < list.length; ++i)
+                        if (list[i].id === ScheduleService.loadedScheduleId) {
+                            positionViewAtIndex(i, ListView.Center)
+                            break
+                        }
+                }
+                Component.onCompleted: Qt.callLater(_showLoaded)
                 delegate: Item {
                     id: savedRow
-                    width: contents.width
+                    // Clear of the scrollbar's lane while the list overflows,
+                    // so it never sits over the row's delete button
+                    // (as Combobox does).
+                    width: savedList.contentHeight > savedList.height
+                           ? savedList.width - Theme.size.scrollBar : savedList.width
                     height: 38
 
                     readonly property bool _loaded:
@@ -304,6 +336,7 @@ Item {
 
             // Empty state.
             Item {
+                id: emptyState
                 visible: ScheduleService.savedSchedules.length === 0
                 width: contents.width
                 height: visible ? 32 : 0
@@ -316,108 +349,116 @@ Item {
                 }
             }
 
-            // Separator before action items.
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 1
-                color: Theme.color.borderSubtle
-            }
+            // Pinned under the list: measured on its own so the list can be
+            // sized to what's left.
+            Column {
+                id: actionsCol
+                width: contents.width
+                spacing: 2
 
-            // ── Save (update loaded row) — only when a schedule is loaded ──
-            ActionItem {
-                visible: ScheduleService.loadedScheduleId > 0
-                iconName: "save"
-                label: qsTr("Save") + (ScheduleService.isDirty ? "  •" : "")
-                emphasize: ScheduleService.isDirty
-                onTriggered: {
-                    ScheduleService.saveCurrent()
-                    root.close()
+                // Separator before action items.
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: 1
+                    color: Theme.color.borderSubtle
                 }
-            }
 
-            // ── Save as new (always available) ─────────────────────────
-            ActionItem {
-                iconName: "copy"
-                label: ScheduleService.loadedScheduleId > 0
-                     ? qsTr("Save as new…")
-                     : qsTr("Save current as…")
-                onTriggered: {
-                    root.close()
-                    Qt.callLater(function() {
-                        AppState.openModal("naming", {
-                            title:       qsTr("Save schedule as"),
-                            placeholder: qsTr("e.g., Sunday AM - June 5"),
-                            confirmText: qsTr("Save"),
-                            onConfirm: function(name) {
-                                if (name && name.length > 0) {
-                                    ScheduleService.saveAs(name)
+                // ── Save (update loaded row) — only when a schedule is loaded ──
+                ActionItem {
+                    visible: ScheduleService.loadedScheduleId > 0
+                    iconName: "save"
+                    label: qsTr("Save") + (ScheduleService.isDirty ? "  •" : "")
+                    emphasize: ScheduleService.isDirty
+                    onTriggered: {
+                        ScheduleService.saveCurrent()
+                        root.close()
+                    }
+                }
+
+                // ── Save as new (always available) ─────────────────────────
+                ActionItem {
+                    iconName: "copy"
+                    label: ScheduleService.loadedScheduleId > 0
+                         ? qsTr("Save as new…")
+                         : qsTr("Save current as…")
+                    onTriggered: {
+                        root.close()
+                        Qt.callLater(function() {
+                            AppState.openModal("naming", {
+                                title:       qsTr("Save schedule as"),
+                                placeholder: qsTr("e.g., Sunday AM - June 5"),
+                                confirmText: qsTr("Save"),
+                                onConfirm: function(name) {
+                                    if (name && name.length > 0) {
+                                        ScheduleService.saveAs(name)
+                                    }
                                 }
-                            }
+                            })
                         })
-                    })
+                    }
                 }
-            }
 
-            // ── Schedule files (.craterschedule) ─────────────────────────
-            // For moving a service plan to another computer: the file
-            // carries what the schedule uses (ScheduleFileDialog).
-            ActionItem {
-                visible: ScheduleService.currentItems.length > 0
-                iconName: "download"
-                label: qsTr("Save to file…")
-                // With nothing to leave out, there's nothing to ask: straight
-                // to the file picker, and the dialog only shows the result.
-                onTriggered: {
-                    root.close()
-                    Qt.callLater(function() {
-                        if (ProfileService.scheduleMediaSize(ScheduleService.currentItems).count > 0) {
-                            AppState.openModal("scheduleFile", { mode: "save" })
-                            return
-                        }
-                        const path = AppState.chooseScheduleFilePath()
-                        if (path.length > 0)
-                            AppState.openModal("scheduleFile", { mode: "save", path: path })
-                    })
+                // ── Schedule files (.craterschedule) ─────────────────────────
+                // For moving a service plan to another computer: the file
+                // carries what the schedule uses (ScheduleFileDialog).
+                ActionItem {
+                    visible: ScheduleService.currentItems.length > 0
+                    iconName: "download"
+                    label: qsTr("Save to file…")
+                    // With nothing to leave out, there's nothing to ask: straight
+                    // to the file picker, and the dialog only shows the result.
+                    onTriggered: {
+                        root.close()
+                        Qt.callLater(function() {
+                            if (ProfileService.scheduleMediaSize(ScheduleService.currentItems).count > 0) {
+                                AppState.openModal("scheduleFile", { mode: "save" })
+                                return
+                            }
+                            const path = AppState.chooseScheduleFilePath()
+                            if (path.length > 0)
+                                AppState.openModal("scheduleFile", { mode: "save", path: path })
+                        })
+                    }
                 }
-            }
-            ActionItem {
-                iconName: "upload"
-                label: qsTr("Open from file…")
-                onTriggered: {
-                    root.close()
-                    Qt.callLater(function() {
-                        const path = FileDialogService.chooseOpenFile(
-                            qsTr("Open schedule"), [qsTr("Crater Schedule (*.craterschedule)")],
-                            "scheduleFile")
-                        if (path && path.length > 0)
-                            AppState.openModal("scheduleFile", { mode: "open", path: path })
-                    })
+                ActionItem {
+                    iconName: "upload"
+                    label: qsTr("Open from file…")
+                    onTriggered: {
+                        root.close()
+                        Qt.callLater(function() {
+                            const path = FileDialogService.chooseOpenFile(
+                                qsTr("Open schedule"), [qsTr("Crater Schedule (*.craterschedule)")],
+                                "scheduleFile")
+                            if (path && path.length > 0)
+                                AppState.openModal("scheduleFile", { mode: "open", path: path })
+                        })
+                    }
                 }
-            }
 
-            // ── Close loaded — only when loaded ────────────────────────
-            ActionItem {
-                visible: ScheduleService.loadedScheduleId > 0
-                iconName: "x"
-                label: qsTr("Close loaded schedule")
-                onTriggered: {
-                    ScheduleService.closeLoaded()
-                    root.close()
+                // ── Close loaded — only when loaded ────────────────────────
+                ActionItem {
+                    visible: ScheduleService.loadedScheduleId > 0
+                    iconName: "x"
+                    label: qsTr("Close loaded schedule")
+                    onTriggered: {
+                        ScheduleService.closeLoaded()
+                        root.close()
+                    }
                 }
-            }
 
-            // ── New empty schedule ─────────────────────────────────────
-            ActionItem {
-                iconName: "plus"
-                label: qsTr("New empty schedule")
-                onTriggered: {
-                    ScheduleService.clearAll()
-                    AppState.clearScheduleSelection()
-                    AppState.liveScheduleIndex = -1
-                    AppState.libraryLiveActive = false
-                    AppState.clearLibraryPreview()
-                    root.close()
+                // ── New empty schedule ─────────────────────────────────────
+                ActionItem {
+                    iconName: "plus"
+                    label: qsTr("New empty schedule")
+                    onTriggered: {
+                        ScheduleService.clearAll()
+                        AppState.clearScheduleSelection()
+                        AppState.liveScheduleIndex = -1
+                        AppState.libraryLiveActive = false
+                        AppState.clearLibraryPreview()
+                        root.close()
+                    }
                 }
             }
         }
