@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
   Hardened-runtime exceptions for the Developer ID build (scripts/macos-sign.sh
-  applies these to crater.app only when signing with a real identity; ad-hoc
+  applies these to Crater.app only when signing with a real identity; ad-hoc
   builds have no hardened runtime and need none).
 
   disable-library-validation: NdiService dlopen()s the NDI runtime

@@ -11,7 +11,7 @@ name: Build macOS (reusable)
 #                      ZIP / DMG filenames advertise.
 #
 # Output: a single workflow artifact `crater-macos-<version>` containing
-#   the portable ZIP of crater.app and the DMG installer. The orchestrator
+#   the portable ZIP of Crater.app and the DMG installer. The orchestrator
 #   picks it up via actions/download-artifact and attaches both to the
 #   GitHub release.
 
