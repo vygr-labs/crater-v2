@@ -5,20 +5,25 @@
 
 #include <QObject>
 #include <QString>
+#include <QStringList>
 #include <QUrl>
 
 #include <memory>
 
-class QImage;
+class QQmlEngine;
 class QQuickItem;
 class QQuickWindow;
 
 namespace crater {
 
 class NdiRenderer;
+class NdiSender;
+struct NdiRuntime;
 
-// NDI broadcast sender — captures the projection window's rendered frames
-// and pushes them onto the local network via the NDI runtime.
+// NDI broadcast — loads the NDI runtime and runs one NdiSender per NDI
+// output in the OutputService registry (the built-in "ndi" plus any the
+// operator adds in Settings > NDI). Each sender renders its own scene and
+// pushes it onto the local network as its own source; see NdiSender.h.
 //
 // Lives in the app layer (not crater-core) because pixel capture requires
 // Qt6::Quick (QQuickWindow::grabWindow), and crater-core deliberately stays
@@ -32,24 +37,26 @@ class NdiRenderer;
 // that via `diagnostic`. We never link against the NDI SDK at build time —
 // the ABI we need is mirrored in src/NdiAbi.h.
 //
-// Capture paths — start() picks one based on the QSettings flag
-// `Settings/useHeadlessNdi` (default true):
+// Capture paths — each sender's start() picks one based on the QSettings
+// flag `Settings/useHeadlessNdi` (default true):
 //   • Headless (preferred): consume frames from NdiRenderer::frameReady,
 //     which renders ProjectionScene into a QRhiTexture via
 //     QQuickRenderControl and async-reads back premultiplied R-G-B-A
 //     pixels. No OS window dependency; runs at 60 Hz adaptive (drops to
 //     30 Hz under sustained paint-cost pressure). See
 //     qt/docs/render-pipeline-decouple.md.
-//   • Legacy (fallback): `setSourceWindow(QQuickWindow*)` registers a
-//     projection window; a 30 Hz QTimer calls grabToImage() on it. Used
-//     when the headless renderer is disabled by setting or when its
-//     start() fails.
+//   • Legacy (fallback, built-in output only): `setSourceWindow
+//     (QQuickWindow*)` registers a projection window; a 30 Hz QTimer calls
+//     grabToImage() on it. Used when the headless renderer is disabled by
+//     setting or when its start() fails.
 //
-// Threading: all public API is invoked from the QML/UI thread. Both capture
-// paths hand each frame to a dedicated send thread (queueFrame), which does
-// the pixel-format conversion, scaling and the NDI send off the UI thread.
-// NDI's async send requires the frame buffer remain valid until the *next*
-// send, so the send thread holds the previous buffer as a member.
+// The service-level properties keep their old meaning for the console:
+// `sending` and the tally are true when any output's are, start() / stop()
+// act on every output, and `streamName` is the built-in output's.
+//
+// Threading: all public API is invoked from the QML/UI thread. Each sender
+// hands its frames to its own send thread, which does the pixel-format
+// conversion, scaling and the NDI send off the UI thread.
 class NdiService : public QObject
 {
     Q_OBJECT
@@ -58,31 +65,36 @@ class NdiService : public QObject
     // successfully AND initialised. Drives the dialog's "is this section
     // operable" guard.
     Q_PROPERTY(bool    available    READ available    NOTIFY availableChanged)
+    // True while ANY NDI output is broadcasting. The top bar button, the
+    // overdue chip and the projection window's keep-alive read this.
     Q_PROPERTY(bool    sending      READ sending      NOTIFY sendingChanged)
-    // Blank-the-broadcast flag — session-scoped, defaults false. When true,
-    // the send thread replaces each outgoing frame with an empty one
+    // Blank-the-broadcast flag — session-scoped, defaults false, and shared
+    // by every NDI output (one "Hide NDI" button in the top bar). When true,
+    // each send thread replaces its outgoing frame with an empty one
     // (transparent in BGRA; BGRX and UYVY go out opaque black), regardless
-    // of which capture pipeline
-    // (legacy grabToImage / headless QRhi) is active and regardless of
-    // single/dual output mode. Intercepting at the send boundary makes this
-    // bullet-proof: every NDI source path funnels through queueFrame(). Scene-level QML opacity bindings would only catch a subset.
+    // of which capture pipeline (legacy grabToImage / headless QRhi) is
+    // active. Intercepting at the send boundary makes this bullet-proof:
+    // every NDI source path funnels through NdiSender::queueFrame(). Scene-
+    // level QML opacity bindings would only catch a subset.
     Q_PROPERTY(bool    blank        READ blank        WRITE setBlank NOTIFY blankChanged)
+    // The built-in output's source name. Kept here so existing bindings keep
+    // working; each output's own name is on its NdiSender.
     Q_PROPERTY(QString streamName   READ streamName   WRITE setStreamName NOTIFY streamNameChanged)
     // Human-readable status. "NDI Tools not installed", "NDI runtime ready",
     // "Broadcasting as 'Crater Live'", etc. Surfaced verbatim in the
     // NdiSection caption so the operator always knows the actual state.
     Q_PROPERTY(QString diagnostic   READ diagnostic   NOTIFY diagnosticChanged)
-    // Tally state — receivers signal these. onProgram = "I have this source
-    // on-air"; onPreview = "I'm previewing this source for an upcoming take".
-    // Both default false when no receivers are paying attention. Polled on
-    // a dedicated worker thread while broadcasting; emitted via queued
-    // signals so QML bindings can react safely from the GUI thread.
+    // Tally state, true when ANY output's receivers report it. onProgram =
+    // "I have this source on-air"; onPreview = "I'm previewing this source
+    // for an upcoming take". Each NdiSender carries its own as well.
     Q_PROPERTY(bool    onProgram    READ onProgram    NOTIFY onProgramChanged)
     Q_PROPERTY(bool    onPreview    READ onPreview    NOTIFY onPreviewChanged)
     // NDI's own download for this platform's runtime installer. Settings
     // > NDI offers it when `available` is false; the runtime is NDI's
     // proprietary library, so Crater links to it instead of bundling it.
     Q_PROPERTY(QUrl    runtimeDownloadUrl READ runtimeDownloadUrl CONSTANT)
+    // Ids of the NDI outputs that have a sender, built-in "ndi" first.
+    Q_PROPERTY(QStringList outputIds READ outputIds NOTIFY outputIdsChanged)
 
 public:
     explicit NdiService(QObject* parent = nullptr);
@@ -97,44 +109,49 @@ public:
     bool    onProgram() const;
     bool    onPreview() const;
     QUrl    runtimeDownloadUrl() const;
+    QStringList outputIds() const;
 
     void setStreamName(const QString& name);
+
+    // The runtime's entry points, for the senders. Null until available.
+    const NdiRuntime* runtime() const;
 
     // Looks for the runtime again when it was missing, so an install made
     // while Crater is open takes effect without a restart. Also runs on its
     // own each time Crater comes back to the foreground. Returns `available`.
     Q_INVOKABLE bool recheckRuntime();
 
-    // Begin broadcasting. Creates the NDI sender instance and starts the
-    // capture timer. Returns false if the runtime isn't available, no
-    // source window has been registered, or the sender create fails — in
-    // each case `diagnostic` is updated.
+    // Start every NDI output that is included (see NdiSender::included); the
+    // built-in one when none is. Returns true if at least one started. Used
+    // by the top bar button and "Start NDI when Crater opens".
     Q_INVOKABLE bool start();
 
-    // Stop broadcasting. Tears down the NDI sender and stops the timer;
-    // safe to call when not sending (no-op).
+    // Stop every NDI output. Safe to call when nothing is sending.
     Q_INVOKABLE void stop();
 
-    // Wire the projection window we should capture. Called from Main.qml's
-    // Component.onCompleted with the ProjectionWindow id. Required before
-    // start() will succeed.
-    Q_INVOKABLE void setSourceWindow(QQuickWindow* window);
+    // The sender for an NDI output id, or null for an id that isn't one.
+    // QML binds to its properties; the object stays owned by NdiService.
+    Q_INVOKABLE QObject* sender(const QString& outputId) const;
 
-    // Optional override — point the grab at a specific QQuickItem inside
-    // the source window rather than the window's contentItem. ProjectionWindow
-    // exposes its canvas-native `renderItem` for this; setting it via
-    // setSourceItem makes NDI capture full-resolution frames from the
-    // stage (e.g. 1920×1080) regardless of how big the visible window is.
-    // Pass nullptr to revert to grabbing the full window contentItem.
+    // A free source name for a new output: "Crater Live 2", "Crater Live 3"…
+    Q_INVOKABLE QString suggestStreamName() const;
+
+    // Wire the projection window the built-in output's legacy capture uses.
+    Q_INVOKABLE void setSourceWindow(QQuickWindow* window);
     Q_INVOKABLE void setSourceItem(QQuickItem* item);
 
-    // Wire the headless renderer for the QRhi-based capture path. When
-    // SettingsService.useHeadlessNdi is true AND this renderer is set
-    // AND its start() succeeds, NdiService consumes frames from
-    // NdiRenderer::frameReady instead of polling grabToImage on the
-    // source window. Falls back to the legacy path on any gate failing.
-    // Pass nullptr to clear (forces legacy path on next start).
-    void setRenderer(NdiRenderer* renderer);
+    // The QML engine the headless scenes are created in. Builds the built-in
+    // output's renderer right away (as Crater always has at launch); added
+    // outputs build theirs on first start. releaseEngine() stops everything
+    // and destroys the renderers, and must run before the engine is
+    // destroyed: their scenes live in it.
+    void setEngine(QQmlEngine* engine);
+    void releaseEngine();
+
+    // Bring the senders in line with the NDI outputs in the registry: make a
+    // sender for each new id, and stop and drop the ones whose output was
+    // removed (forgetting their saved settings). "ndi" always exists.
+    void syncOutputs(const QStringList& ndiOutputIds);
 
 signals:
     void availableChanged();
@@ -144,35 +161,15 @@ signals:
     void diagnosticChanged();
     void onProgramChanged();
     void onPreviewChanged();
+    void outputIdsChanged();
 
 private:
-    struct SendJob;
     bool loadRuntime(bool verbose);
-
-    void captureFrame();
-    // Headless path: invoked on NdiRenderer::frameReady. Queues the frame
-    // for the send thread, like captureFrame() does for the legacy grab.
-    void onHeadlessFrame(const QImage& image, bool bottomUp);
-    // GUI thread. Stamps the blank flag on the frame and puts it in the send
-    // thread's one-slot mailbox, replacing a frame not yet taken. `image`
-    // holds premultiplied colour in any 32-bit premultiplied format;
-    // `bottomUp` says its rows are stored bottom-up (OpenGL readback);
-    // `overBlack` picks what BGRX/UYVY get: the colour over black (headless)
-    // or the straight colour (legacy grab, as it always sent). rateN/rateD
-    // carry each path's advertised frame rate.
-    void queueFrame(QImage image, bool bottomUp, bool overBlack,
-                    int rateN, int rateD);
-    // Send thread body: waits for a queued frame and sends it.
-    void sendLoop();
-    // Send thread. Applies the configured downscale (done premultiplied)
-    // and pixel format, then issues the async/sync send. BGRA always goes
-    // out straight alpha; BGRX takes the colour `overBlack` picks with an
-    // opaque 4th byte; UYVY packs it.
-    void sendResolvedFrame(const SendJob& job);
-    // Dedicated worker thread body. Sits inside the NDI runtime's
-    // blocking get_tally call and posts state changes back to the
-    // GUI thread via QMetaObject::invokeMethod with Qt::QueuedConnection.
-    void tallyLoop();
+    NdiSender* addSender(const QString& outputId);
+    NdiSender* mainSender() const;
+    // Re-derive the aggregate sending / tally / diagnostic from the senders
+    // and emit what changed.
+    void refreshAggregate();
 
     struct Impl;
     std::unique_ptr<Impl> m_impl;

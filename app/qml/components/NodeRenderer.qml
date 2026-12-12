@@ -29,6 +29,9 @@ Item {
     // small-tile caller (ThemePreview inside ThemesTab) flips this off so a
     // grid of dozens of theme thumbnails doesn't each spin up a video decoder.
     property bool   autoPlayVideos: true
+    // Hold video backgrounds on one full-resolution frame and stop gradient
+    // animation. An NDI output in stills-only mode sets it.
+    property bool   freezeVideos: false
 
     readonly property bool _isText:      node && node.kind === "text"
     readonly property bool _isContainer: node && node.kind === "container"
@@ -102,6 +105,7 @@ Item {
                         GradientFill {
                             spec: (_data.fill && _data.fill.gradient) || ({})
                             animate: nodeRoot.autoPlayVideos
+                                  && !nodeRoot.freezeVideos
                                   && !SettingsService.reduceMotion
                         }
                     }
@@ -115,6 +119,7 @@ Item {
                     mediaId: _data.mediaId || 0
                     bgOpacity: _data.bgOpacity !== undefined ? _data.bgOpacity : 1.0
                     autoPlay: nodeRoot.autoPlayVideos
+                    freeze: nodeRoot.freezeVideos
                 }
 
                 // Overlay tint — sits above the media background to darken /

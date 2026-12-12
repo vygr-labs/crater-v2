@@ -638,7 +638,10 @@ Item {
                 let names = []
                 for (let i = 0; i < list.length; i++) {
                     const b = list[i]
-                    if (b.id === "primary" || b.role === "ndi") continue
+                    // The built-in NDI output has its own menu row and
+                    // badge; NDI outputs added in Settings > NDI are listed
+                    // here like any other output.
+                    if (b.id === "primary" || b.id === "ndi") continue
                     if (OutputService.themeIdFor(b.id, modelData.kind) === modelData.id)
                         names.push(b.displayName)
                 }
@@ -652,7 +655,10 @@ Item {
                 let sawStageMode = false
                 for (let i = 0; i < list.length; i++) {
                     const b = list[i]
-                    if (b.id === "primary" || b.role === "ndi") continue
+                    // The built-in NDI output has its own menu row and
+                    // badge; NDI outputs added in Settings > NDI are listed
+                    // here like any other output.
+                    if (b.id === "primary" || b.id === "ndi") continue
                     if (b.contentMode !== "mirror") { sawStageMode = true; continue }
                     const pinned =
                         OutputService.themeIdFor(b.id, modelData.kind) === modelData.id
@@ -661,7 +667,7 @@ Item {
                     entries.push({
                         label: pinned ? qsTr("Unset for %1").arg(b.displayName)
                                       : qsTr("Set for %1").arg(b.displayName),
-                        iconName: "tv",
+                        iconName: b.role === "ndi" ? "radio" : "tv",
                         action: (function(outId, isPinned) {
                             return function() {
                                 OutputService.setThemeIdFor(

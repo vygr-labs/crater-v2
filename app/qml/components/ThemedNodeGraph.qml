@@ -41,6 +41,8 @@ Item {
     property var  nodes: []
     property var  resolveTextFn: null
     property bool autoPlayVideos: true
+    // Video backgrounds hold one frame, gradients stand still (NDI stills).
+    property bool freezeVideos: false
     property bool suppressAnimations: false
     // Clear-fade gate. The live projection "clear" blanks text nodes (the
     // scene drives this from ProjectionService.isClear). Preview never clears.
@@ -547,6 +549,7 @@ Item {
                         resolvedText: nodeWrap._displayText
                         suppressAnimations: root.suppressAnimations
                         autoPlayVideos: root.autoPlayVideos
+                        freezeVideos: root.freezeVideos
                         // In a card, the member's box is its hugged content height,
                         // so auto-fit must measure against its OWN configured height
                         // instead (its max region) — else fit↔box would loop.

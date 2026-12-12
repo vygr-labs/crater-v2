@@ -13,8 +13,9 @@ class QQmlEngine;
 namespace crater {
 
 // Headless NDI render path. Builds a QQuickRenderControl-driven scene graph
-// that renders ProjectionScene (outputKind="ndi") directly into a QRhiTexture
-// we own, then async-reads back BGRA pixels for the NDI sender.
+// that renders ProjectionScene (outputKind = the NDI output's id, "ndi" for
+// the built-in one) directly into a QRhiTexture we own, then async-reads back
+// BGRA pixels for that output's NdiSender. One renderer per NDI output.
 //
 // Why headless rather than the legacy "hidden Item inside the main window +
 // grabToImage" path: capture reliability. grabToImage requires a live render
@@ -44,7 +45,7 @@ public:
     // ProjectionService, SettingsService, AppState, ThemeService — resolve
     // to the same instances the main UI sees. A separate engine would yield
     // singleton duplicates and the NDI scene would diverge from live state.
-    explicit NdiRenderer(QQmlEngine* engine, QObject* parent = nullptr);
+    NdiRenderer(QQmlEngine* engine, const QString& outputId, QObject* parent = nullptr);
     ~NdiRenderer() override;
 
     // True between successful start() and matching stop(). Used by
@@ -68,6 +69,18 @@ public:
     // running. Flushes any in-flight readbacks before destroying textures
     // so the GPU never holds a dangling reference.
     Q_INVOKABLE void stop();
+
+    // Scene hints, applied at once. Blank fades the scene to nothing (the
+    // sender empties the frames regardless; this only saves the drawing).
+    // Stills-only sets ProjectionScene.stillsOnly: video held on one frame,
+    // no theme motion, cuts instead of fades. See NdiSender.h.
+    void setBlank(bool blank);
+    void setStillsOnly(bool on);
+
+    // On-demand cadence: draw only after the scene changes, re-send the last
+    // frame as a keepalive between changes, 30 Hz cap. Read by start() and
+    // applied immediately when already running.
+    void setOnDemand(bool on);
 
 signals:
     void availableChanged();

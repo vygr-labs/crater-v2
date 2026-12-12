@@ -14,7 +14,6 @@
 #include <QQuickRenderControl>
 #include <QQuickRenderTarget>
 #include <QQuickWindow>
-#include <QSettings>
 #include <QTimer>
 #include <QUrl>
 
@@ -83,34 +82,37 @@ constexpr int kRenderBurstTicks = 6;
 
 // Inline QML loaded into the headless window. Imports `Crater` so it can
 // reference `ProjectionScene` (a type registered into the same module the
-// main app uses). `outputKind="ndi"` is the whole reason this scene exists
-// — it makes ProjectionScene resolve via the OutputService registry's
-// "ndi" OutputBinding (its per-kind theme slots + its transition style /
-// duration) in dual mode.
+// main app uses). `outputKind` (filled in with the output's id) is the whole
+// reason this scene exists — it makes ProjectionScene resolve via that
+// output's OutputBinding in the registry (its per-kind theme slots + its
+// transition style / duration).
 //
-// `opacity: NdiService.blank ? 0 : 1` is the cooperative perf hint for the
-// blank toggle — when the operator blanks the broadcast, the scene graph
-// drops to alpha 0 so the QRhi composer skips most of the rasterization
-// work. The actual frame-blanking happens unconditionally at the
-// NdiService::onHeadlessFrame intercept downstream, so this binding is
-// belt+suspenders, not the mechanism. NdiService is a C++ singleton
-// registered eagerly before this engine instantiates any components.
-const char* const kSceneQml = R"(
-import QtQuick
-import Crater
-ProjectionScene {
-    outputKind: "ndi"
-    width: 1920
-    height: 1080
-    opacity: NdiService.blank ? 0 : 1
+// Opacity and stillsOnly are set from C++ (setBlank / setStillsOnly) rather
+// than bound to NdiService here, because each output's sender owns them.
+// Blank's opacity 0 is the cooperative perf hint — the scene graph skips
+// most of the rasterization — while the actual frame-blanking happens
+// unconditionally on the sender's send thread.
+QByteArray sceneQml(const QString& outputId)
+{
+    QString escaped = outputId;
+    escaped.replace(QLatin1Char('\\'), QStringLiteral("\\\\"))
+           .replace(QLatin1Char('"'), QStringLiteral("\\\""));
+    return QStringLiteral(
+        "import QtQuick\n"
+        "import Crater\n"
+        "ProjectionScene {\n"
+        "    outputKind: \"%1\"\n"
+        "    width: 1920\n"
+        "    height: 1080\n"
+        "}\n").arg(escaped).toUtf8();
 }
-)";
 
 }  // namespace
 
 struct NdiRenderer::Impl
 {
     QQmlEngine*               qmlEngine      = nullptr;
+    QString                   outputId;
 
     // Qt objects created in the constructor and reused across start/stop
     // cycles. We never recreate these — only the QRhi resources below
@@ -156,8 +158,8 @@ struct NdiRenderer::Impl
     int                       costIdx     = 0;
     int                       costCount   = 0;
 
-    // On-demand rendering state (opt-in via Settings/ndiOnDemand, read at
-    // start()). When `onDemand` is set, renderTick renders only while
+    // On-demand rendering state (set by the sender via setOnDemand(): the
+    // Settings > NDI switch, or the output's stills-only mode). When `onDemand` is set, renderTick renders only while
     // `renderBudget > 0` — re-armed to kRenderBurstTicks by the renderControl
     // sceneChanged / renderRequested signals — and otherwise re-sends
     // `lastFrame` every kKeepaliveEveryNTicks ticks. `idleTicks` counts ticks
@@ -302,11 +304,12 @@ struct NdiRenderer::Impl
 #endif
 };
 
-NdiRenderer::NdiRenderer(QQmlEngine* engine, QObject* parent)
+NdiRenderer::NdiRenderer(QQmlEngine* engine, const QString& outputId, QObject* parent)
     : QObject(parent)
     , m_impl(std::make_unique<Impl>())
 {
     m_impl->qmlEngine = engine;
+    m_impl->outputId  = outputId;
 
     // Offscreen surface. Required by QQuickRenderControl on every QRhi
     // backend even when we never present to it — the surface anchors the
@@ -342,11 +345,12 @@ NdiRenderer::NdiRenderer(QQmlEngine* engine, QObject* parent)
     // a local URL. Any other scheme counts as remote and loads in the
     // background, so create() below found the component still loading
     // ("Component is not ready") and NDI fell back to grabToImage on every
-    // launch. Nothing is read from this path. It only names the component.
+    // launch. Nothing is read from this path. It only names the component,
+    // once per output so two scenes never share a name.
     m_impl->sceneComponent = new QQmlComponent(m_impl->qmlEngine, this);
     m_impl->sceneComponent->setData(
-        QByteArray(kSceneQml),
-        QUrl(QStringLiteral("qrc:/crater/NdiRenderer/scene.qml")));
+        sceneQml(outputId),
+        QUrl(QStringLiteral("qrc:/crater/NdiRenderer/%1/scene.qml").arg(outputId)));
     if (m_impl->sceneComponent->isError()) {
         qWarning().noquote() << "NdiRenderer: failed to compile NDI scene QML:"
                              << m_impl->sceneComponent->errorString();
@@ -386,8 +390,8 @@ NdiRenderer::NdiRenderer(QQmlEngine* engine, QObject* parent)
     connect(m_impl->renderControl, &QQuickRenderControl::renderRequested,
             this, [this]() { m_impl->renderBudget = kRenderBurstTicks; });
 
-    qInfo() << "NdiRenderer: constructed — offscreen surface, render control, "
-               "and NDI scene ready";
+    qInfo().noquote() << "NdiRenderer: constructed for" << outputId
+                      << "— offscreen surface, render control, and NDI scene ready";
 }
 
 NdiRenderer::~NdiRenderer()
@@ -413,6 +417,36 @@ NdiRenderer::~NdiRenderer()
 bool NdiRenderer::isAvailable() const { return m_impl->available; }
 bool NdiRenderer::isRunning() const   { return m_impl->running; }
 int  NdiRenderer::framerate() const   { return m_impl->framerateHz; }
+
+void NdiRenderer::setBlank(bool blank)
+{
+    if (m_impl->sceneRoot) m_impl->sceneRoot->setOpacity(blank ? 0.0 : 1.0);
+}
+
+void NdiRenderer::setStillsOnly(bool on)
+{
+    if (m_impl->sceneRoot) m_impl->sceneRoot->setProperty("stillsOnly", on);
+}
+
+void NdiRenderer::setOnDemand(bool on)
+{
+    if (m_impl->onDemand == on) return;
+    m_impl->onDemand = on;
+    if (!m_impl->running) return;   // start() applies the cadence
+    // Switching mid-broadcast: draw a fresh burst so the change shows at
+    // once, then settle into the mode's cadence (30 Hz on demand, 60 Hz
+    // adaptive otherwise, with a clean cost history).
+    m_impl->renderBudget = kRenderBurstTicks;
+    m_impl->idleTicks    = 0;
+    m_impl->costCount    = 0;
+    m_impl->costIdx      = 0;
+    const int hz = on ? 30 : 60;
+    m_impl->renderTimer.setInterval(on ? kTickIntervalMs30Hz : kTickIntervalMs60Hz);
+    if (m_impl->framerateHz != hz) {
+        m_impl->framerateHz = hz;
+        emit framerateChanged();
+    }
+}
 
 bool NdiRenderer::start()
 {
@@ -493,15 +527,8 @@ bool NdiRenderer::start()
     // Reset adaptive-scheduler state so a previous run's costs don't
     // bleed into this one (e.g. a heavy theme during the last broadcast
     // shouldn't keep us throttled when the operator restarts NDI under a
-    // light theme).
-    // Read the on-demand toggle fresh on each broadcast start (same lifecycle
-    // as useHeadlessNdi — a Settings change applies on the next NDI start, not
-    // mid-stream). Read straight from QSettings to avoid coupling the renderer
-    // to SettingsService; the key matches SettingsService::kNdiOnDemand.
-    {
-        QSettings s(QStringLiteral("Voyager Labs"), QStringLiteral("Crater"));
-        m_impl->onDemand = s.value(QStringLiteral("Settings/ndiOnDemand"), false).toBool();
-    }
+    // light theme). `onDemand` was set by the sender (setOnDemand) from
+    // Settings > NDI's on-demand switch or the output's stills-only mode.
     m_impl->renderBudget = kRenderBurstTicks;  // draw the opening frames
     m_impl->idleTicks    = 0;
     m_impl->lastFrame    = QImage();

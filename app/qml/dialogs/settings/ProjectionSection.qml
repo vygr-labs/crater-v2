@@ -51,7 +51,7 @@ Item {
             const b = list[i]
             if (b.id !== "primary" && b.role !== "ndi" && b.contentMode !== "mirror") continue
             const label = b.id === "primary" ? qsTr("Projector")
-                        : b.role === "ndi"   ? qsTr("NDI")
+                        : b.id === "ndi"     ? qsTr("NDI")
                         : (b.displayName || b.id)
             out.push({ label: label, value: b.id })
         }
