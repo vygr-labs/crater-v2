@@ -971,8 +971,12 @@ ApplicationWindow {
     // Disabled while a modal is open so dialogs (e.g. SongEditor) can
     // claim Ctrl+Tab for their own view-mode toggles without two
     // handlers fighting over the same sequence.
-    Shortcut { sequence: "Ctrl+Tab";       enabled: AppState.consoleShortcutsActive; onActivated: AppState.cycleTab( 1) }
-    Shortcut { sequence: "Ctrl+Shift+Tab"; enabled: AppState.consoleShortcutsActive; onActivated: AppState.cycleTab(-1) }
+    // The physical Control key on every platform. On macOS Qt maps "Ctrl"
+    // to Command, and Cmd+Tab is the system app switcher, so Crater never
+    // receives it; Qt calls the physical Control key "Meta" there. Control+Tab
+    // is also what Mac apps (Safari, Finder) use to cycle tabs.
+    Shortcut { sequence: Qt.platform.os === "osx" ? "Meta+Tab" : "Ctrl+Tab"; enabled: AppState.consoleShortcutsActive; onActivated: AppState.cycleTab( 1) }
+    Shortcut { sequence: Qt.platform.os === "osx" ? "Meta+Shift+Tab" : "Ctrl+Shift+Tab"; enabled: AppState.consoleShortcutsActive; onActivated: AppState.cycleTab(-1) }
 
     // Production actions
     Shortcut { sequence: "Ctrl+,"; enabled: AppState.consoleShortcutsActive; onActivated: AppState.openModal("settings", {}) }

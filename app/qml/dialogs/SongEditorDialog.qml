@@ -474,9 +474,10 @@ ModalShell {
     // Ctrl+Tab toggles the editor's own view mode while the dialog is
     // up — Main.qml's window-level Ctrl+Tab (which cycles operator
     // console tabs) is disabled while activeModal !== "", so this is
-    // the only handler that fires.
-    Shortcut { sequence: "Ctrl+Tab";       onActivated: root._toggleViewMode() }
-    Shortcut { sequence: "Ctrl+Shift+Tab"; onActivated: root._toggleViewMode() }
+    // the only handler that fires. Physical Control on macOS too ("Meta" in
+    // Qt there), since Cmd+Tab never reaches the app; see Main.qml.
+    Shortcut { sequence: Qt.platform.os === "osx" ? "Meta+Tab" : "Ctrl+Tab"; onActivated: root._toggleViewMode() }
+    Shortcut { sequence: Qt.platform.os === "osx" ? "Meta+Shift+Tab" : "Ctrl+Shift+Tab"; onActivated: root._toggleViewMode() }
     // Away from any text box (after clicking a toolbar button, say), Ctrl+A
     // selects the song straight away and Ctrl+C copies it once selected. A
     // focused box claims both keys first.
