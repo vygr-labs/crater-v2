@@ -33,8 +33,15 @@ import Crater
 Item {
     id: ndiCanvas
 
+    // The built-in NDI output is the only one that can capture from here
+    // (outputs added in Settings > NDI bring their own scene).
+    readonly property bool _mainNdiSending: {
+        NdiService.outputIds  // dep
+        const s = NdiService.sender("ndi")
+        return !!s && s.sending
+    }
     readonly property bool _shouldRender:
-        SettingsService.outputMode === "dual" && NdiService.sending
+        SettingsService.outputMode === "dual" && _mainNdiSending
 
     // External consumers (Main.qml's _updateNdiSource) read this to get
     // the canvas-native Item the NDI grabber should target.
