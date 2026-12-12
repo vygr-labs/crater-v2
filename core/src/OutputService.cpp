@@ -2,6 +2,7 @@
 // Copyright (C) 2024-2026 Eyetu Kingsley. Part of Crater, see LICENSE and NOTICE.
 
 #include "crater/OutputService.h"
+#include "crater/ScreenMatch.h"
 #include "crater/ThemeService.h"
 #include "crater/value/Theme.h"
 
@@ -239,7 +240,7 @@ OutputService::OutputService(QObject* parent)
         }
         m_impl->desiredIndex = m_impl->selectedIndex;
         if (m_impl->selectedIndex < m_impl->screens.size()) {
-            m_impl->desiredName = m_impl->screens[m_impl->selectedIndex].name;
+            m_impl->desiredName = m_impl->screens[m_impl->selectedIndex].key;
         }
     }
 
@@ -309,7 +310,7 @@ void OutputService::setSelectedScreenIndex(int index)
     // after an unplug forced a fallback, re-picking the same display is
     // how the operator says "this one, remember it".
     m_impl->desiredIndex = index;
-    m_impl->desiredName  = m_impl->screens[index].name;
+    m_impl->desiredName  = m_impl->screens[index].key;
     m_impl->settings.setValue(QString::fromLatin1(Impl::kSettingKey), index);
     m_impl->settings.setValue(QString::fromLatin1(Impl::kNameKey),
                               m_impl->desiredName);
@@ -379,11 +380,8 @@ int resolveScreenIndex(const QList<crater::Screen>& screens,
                        int desiredIndex)
 {
     if (screens.isEmpty()) return 0;
-    if (!desiredName.isEmpty()) {
-        for (int i = 0; i < screens.size(); ++i) {
-            if (screens[i].name == desiredName) return i;
-        }
-    }
+    const int matched = crater::matchScreen(screens, desiredName, desiredIndex);
+    if (matched >= 0) return matched;
     if (desiredIndex >= 0 && desiredIndex < screens.size()) return desiredIndex;
     return qMax(0, screens.size() - 1);
 }
@@ -408,14 +406,12 @@ int resolveStrictScreenIndex(const QList<crater::Screen>& screens,
 {
     if (screens.isEmpty()) return -1;
     if (!desiredName.isEmpty()) {
-        for (int i = 0; i < screens.size(); ++i) {
-            if (screens[i].name == desiredName) return i;
-        }
-        // A recorded name that no longer matches anything means the chosen
-        // display is genuinely gone. Don't fall through to the index -- on
-        // a machine that just lost a monitor, the old index now points at a
-        // DIFFERENT display.
-        return -1;
+        // A remembered display that no longer matches anything is
+        // genuinely gone, and one that matches two identical displays
+        // with nothing to choose between them is as good as gone. Don't
+        // fall through to the bare index: on a machine that just lost a
+        // monitor, the old index now points at a DIFFERENT display.
+        return crater::matchScreen(screens, desiredName, desiredIndex);
     }
     if (desiredIndex >= 0 && desiredIndex < screens.size()) return desiredIndex;
     return -1;
@@ -432,11 +428,13 @@ void OutputService::rebuildScreens()
     for (auto* s : QGuiApplication::screens()) {
         Screen v;
         v.name             = s->name();
+        v.serialNumber     = s->serialNumber();
         v.geometry         = s->geometry();
         v.isPrimary        = (s == primary);
         v.devicePixelRatio = s->devicePixelRatio();
         list.append(std::move(v));
     }
+    assignScreenKeys(list);
     m_impl->screens = std::move(list);
 
     // Re-resolve on EVERY rebuild, not just when the current index has
@@ -902,7 +900,7 @@ void OutputService::setScreenIndexFor(const QString& outputId, int index)
     if (index < -1 || index >= m_impl->screens.size()) return;
     for (auto& b : m_impl->outputs) {
         if (b.id != outputId) continue;
-        const QString name = (index >= 0) ? m_impl->screens[index].name : QString();
+        const QString name = (index >= 0) ? m_impl->screens[index].key : QString();
         if (b.screenIndex == index && b.screenName == name) return;
         b.screenIndex = index;
         // Record the name alongside the index so a replug onto a different

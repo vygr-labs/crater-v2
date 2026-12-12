@@ -123,11 +123,14 @@ Item {
         return "1000"
     }
 
+    // label, not name: two TVs of the same model share a name, and label
+    // numbers them left to right (ScreenMatch.h). The pickers below match
+    // the chosen text back to a screen, so it has to be unique.
     function _screenLabel(i) {
         const list = OutputService.screens
         if (i < 0 || i >= list.length) return qsTr("Not assigned")
         const s = list[i]
-        return s.name + (s.isPrimary ? qsTr(" (primary)") : "")
+        return (s.label || s.name) + (s.isPrimary ? qsTr(" (primary)") : "")
     }
 
     // "Not assigned" is a real, selectable choice, not just an empty state:
@@ -138,7 +141,7 @@ Item {
         let out = [{ label: qsTr("Not assigned"), value: "-1" }]
         const list = OutputService.screens
         for (let i = 0; i < list.length; i++) {
-            out.push({ label: list[i].name + (list[i].isPrimary ? qsTr(" (primary)") : ""),
+            out.push({ label: (list[i].label || list[i].name) + (list[i].isPrimary ? qsTr(" (primary)") : ""),
                        value: String(i) })
         }
         return out
@@ -181,16 +184,16 @@ Item {
                     width: 240
                     searchable: false
                     options: OutputService.screens.map(function(s) {
-                        return s.name + (s.isPrimary ? qsTr(" (primary)") : "")
+                        return (s.label || s.name) + (s.isPrimary ? qsTr(" (primary)") : "")
                     })
                     value: {
                         const s = OutputService.screens[OutputService.selectedScreenIndex]
-                        return s ? (s.name + (s.isPrimary ? qsTr(" (primary)") : "")) : ""
+                        return s ? ((s.label || s.name) + (s.isPrimary ? qsTr(" (primary)") : "")) : ""
                     }
                     onValueSelected: function(v) {
                         for (let i = 0; i < OutputService.screens.length; i++) {
                             const s = OutputService.screens[i]
-                            const label = s.name + (s.isPrimary ? qsTr(" (primary)") : "")
+                            const label = (s.label || s.name) + (s.isPrimary ? qsTr(" (primary)") : "")
                             if (label === v) {
                                 OutputService.selectedScreenIndex = i
                                 return

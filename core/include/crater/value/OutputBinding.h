@@ -49,7 +49,9 @@ namespace crater {
 //                 it reads and writes through selectedScreenIndex so the
 //                 pre-existing Projection settings picker keeps working
 //                 against one source of truth. See screenIndexFor().
-//   screenName  — the display's name at the time it was chosen. Same
+//   screenName  — the display's key (Screen::key, ScreenMatch.h) at the
+//                 time it was chosen: its name, plus its serial and, for
+//                 identical displays, its position. Same
 //                 replug-survival trick the global selection already used:
 //                 a projector that comes back on a different port lands at
 //                 a different index, and the name is what identifies it

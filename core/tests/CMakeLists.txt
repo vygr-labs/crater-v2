@@ -498,3 +498,17 @@ target_link_libraries(test_schedule_dirty PRIVATE
 )
 
 add_test(NAME schedule_dirty COMMAND test_schedule_dirty)
+
+# ── Screen matching — identical displays (Windows names screens by model) ──
+qt_add_executable(test_screen_match
+    test_screen_match.cpp
+)
+
+target_link_libraries(test_screen_match PRIVATE
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Test
+    crater-core
+)
+
+add_test(NAME screen_match COMMAND test_screen_match)
