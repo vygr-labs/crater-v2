@@ -2,6 +2,7 @@
 // Copyright (C) 2024-2026 Eyetu Kingsley. Part of Crater, see LICENSE and NOTICE.
 
 import QtQuick
+import QtQuick.Controls.Basic
 
 // Schedule dropdown — opens under the TopBar's "Schedule" pill button.
 // Lists ScheduleService.savedSchedules with hover-revealed rename + delete
@@ -12,6 +13,10 @@ import QtQuick
 //     (.craterschedule, see ScheduleFileDialog)
 //   - "Close loaded schedule" (only when a schedule is loaded)
 //   - "New empty schedule" (clears working items + loaded pointer)
+//
+// The saved list scrolls and the actions stay pinned below it, so the popover
+// never runs past the window: a church with a year of saved services must
+// still reach "New empty schedule".
 //
 // Implemented bespoke (not via PopoverMenu) because PopoverMenu's flat model
 // can't express per-row hover affordances. Visual chrome mirrors PopoverMenu
@@ -125,11 +130,31 @@ Item {
             spacing: 2
 
             // ── Saved schedules ─────────────────────────────────────────
-            Repeater {
+            // Gets whatever height the window leaves after the actions (at
+            // least three rows), and scrolls past that.
+            ListView {
+                id: savedList
+                width: contents.width
+                readonly property real _room: root.height - 16 - Theme.space.sm * 2
+                                              - actionsCol.implicitHeight - emptyState.height
+                                              - contents.spacing * 2
+                height: Math.min(contentHeight, Math.max(38 * 3, _room))
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
                 model: ScheduleService.savedSchedules
+                ScrollBar.vertical: AppScrollBar {}
+                // Open on the loaded schedule, wherever it sits in the list.
+                Component.onCompleted: {
+                    const list = ScheduleService.savedSchedules
+                    for (let i = 0; i < list.length; ++i)
+                        if (list[i].id === ScheduleService.loadedScheduleId) {
+                            positionViewAtIndex(i, ListView.Contain)
+                            break
+                        }
+                }
                 delegate: Item {
                     id: savedRow
-                    width: contents.width
+                    width: savedList.width
                     height: 38
 
                     readonly property bool _loaded:
@@ -304,6 +329,7 @@ Item {
 
             // Empty state.
             Item {
+                id: emptyState
                 visible: ScheduleService.savedSchedules.length === 0
                 width: contents.width
                 height: visible ? 32 : 0
@@ -316,159 +342,167 @@ Item {
                 }
             }
 
-            // Separator before action items.
-            Rectangle {
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 1
-                color: Theme.color.borderSubtle
-            }
+            // Pinned under the list: measured on its own so the list can be
+            // sized to what's left.
+            Column {
+                id: actionsCol
+                width: contents.width
+                spacing: 2
 
-            // ── Save (update loaded row) — only when a schedule is loaded ──
-            ActionItem {
-                visible: ScheduleService.loadedScheduleId > 0
-                iconName: "save"
-                label: qsTr("Save") + (ScheduleService.isDirty ? "  •" : "")
-                emphasize: ScheduleService.isDirty
-                onTriggered: {
-                    ScheduleService.saveCurrent()
-                    root.close()
+                // Separator before action items.
+                Rectangle {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: 1
+                    color: Theme.color.borderSubtle
                 }
-            }
 
-            // ── Save as new (always available) ─────────────────────────
-            ActionItem {
-                iconName: "copy"
-                label: ScheduleService.loadedScheduleId > 0
-                     ? qsTr("Save as new…")
-                     : qsTr("Save current as…")
-                onTriggered: {
-                    root.close()
-                    Qt.callLater(function() {
-                        AppState.openModal("naming", {
-                            title:       qsTr("Save schedule as"),
-                            placeholder: qsTr("e.g., Sunday AM - June 5"),
-                            confirmText: qsTr("Save"),
-                            onConfirm: function(name) {
-                                if (name && name.length > 0) {
-                                    ScheduleService.saveAs(name)
+                // ── Save (update loaded row) — only when a schedule is loaded ──
+                ActionItem {
+                    visible: ScheduleService.loadedScheduleId > 0
+                    iconName: "save"
+                    label: qsTr("Save") + (ScheduleService.isDirty ? "  •" : "")
+                    emphasize: ScheduleService.isDirty
+                    onTriggered: {
+                        ScheduleService.saveCurrent()
+                        root.close()
+                    }
+                }
+
+                // ── Save as new (always available) ─────────────────────────
+                ActionItem {
+                    iconName: "copy"
+                    label: ScheduleService.loadedScheduleId > 0
+                         ? qsTr("Save as new…")
+                         : qsTr("Save current as…")
+                    onTriggered: {
+                        root.close()
+                        Qt.callLater(function() {
+                            AppState.openModal("naming", {
+                                title:       qsTr("Save schedule as"),
+                                placeholder: qsTr("e.g., Sunday AM - June 5"),
+                                confirmText: qsTr("Save"),
+                                onConfirm: function(name) {
+                                    if (name && name.length > 0) {
+                                        ScheduleService.saveAs(name)
+                                    }
                                 }
-                            }
+                            })
                         })
-                    })
+                    }
                 }
-            }
 
-            // ── Schedule files (.craterschedule) ─────────────────────────
-            // For moving a service plan to another computer: the file
-            // carries what the schedule uses (ScheduleFileDialog).
-            ActionItem {
-                visible: ScheduleService.currentItems.length > 0
-                iconName: "download"
-                label: qsTr("Save to file…")
-                // With nothing to leave out, there's nothing to ask: straight
-                // to the file picker, and the dialog only shows the result.
-                onTriggered: {
-                    root.close()
-                    Qt.callLater(function() {
-                        if (ProfileService.scheduleMediaSize(ScheduleService.currentItems).count > 0) {
-                            AppState.openModal("scheduleFile", { mode: "save" })
-                            return
-                        }
-                        const path = AppState.chooseScheduleFilePath()
-                        if (path.length > 0)
-                            AppState.openModal("scheduleFile", { mode: "save", path: path })
-                    })
+                // ── Schedule files (.craterschedule) ─────────────────────────
+                // For moving a service plan to another computer: the file
+                // carries what the schedule uses (ScheduleFileDialog).
+                ActionItem {
+                    visible: ScheduleService.currentItems.length > 0
+                    iconName: "download"
+                    label: qsTr("Save to file…")
+                    // With nothing to leave out, there's nothing to ask: straight
+                    // to the file picker, and the dialog only shows the result.
+                    onTriggered: {
+                        root.close()
+                        Qt.callLater(function() {
+                            if (ProfileService.scheduleMediaSize(ScheduleService.currentItems).count > 0) {
+                                AppState.openModal("scheduleFile", { mode: "save" })
+                                return
+                            }
+                            const path = AppState.chooseScheduleFilePath()
+                            if (path.length > 0)
+                                AppState.openModal("scheduleFile", { mode: "save", path: path })
+                        })
+                    }
                 }
-            }
-            ActionItem {
-                iconName: "upload"
-                label: qsTr("Open from file…")
-                onTriggered: {
-                    root.close()
-                    Qt.callLater(function() {
-                        const path = FileDialogService.chooseOpenFile(
-                            qsTr("Open schedule"), [qsTr("Crater Schedule (*.craterschedule)")],
-                            "scheduleFile")
-                        if (path && path.length > 0)
-                            AppState.openModal("scheduleFile", { mode: "open", path: path })
-                    })
+                ActionItem {
+                    iconName: "upload"
+                    label: qsTr("Open from file…")
+                    onTriggered: {
+                        root.close()
+                        Qt.callLater(function() {
+                            const path = FileDialogService.chooseOpenFile(
+                                qsTr("Open schedule"), [qsTr("Crater Schedule (*.craterschedule)")],
+                                "scheduleFile")
+                            if (path && path.length > 0)
+                                AppState.openModal("scheduleFile", { mode: "open", path: path })
+                        })
+                    }
                 }
-            }
 
-            // ── Close loaded — only when loaded ────────────────────────
-            ActionItem {
-                visible: ScheduleService.loadedScheduleId > 0
-                iconName: "x"
-                label: qsTr("Close loaded schedule")
-                onTriggered: {
-                    ScheduleService.closeLoaded()
-                    root.close()
+                // ── Close loaded — only when loaded ────────────────────────
+                ActionItem {
+                    visible: ScheduleService.loadedScheduleId > 0
+                    iconName: "x"
+                    label: qsTr("Close loaded schedule")
+                    onTriggered: {
+                        ScheduleService.closeLoaded()
+                        root.close()
+                    }
                 }
-            }
 
-            // ── New empty schedule ─────────────────────────────────────
-            ActionItem {
-                iconName: "plus"
-                label: qsTr("New empty schedule")
-                onTriggered: {
-                    ScheduleService.clearAll()
-                    AppState.clearScheduleSelection()
-                    AppState.liveScheduleIndex = -1
-                    AppState.libraryLiveActive = false
-                    AppState.clearLibraryPreview()
-                    root.close()
+                // ── New empty schedule ─────────────────────────────────────
+                ActionItem {
+                    iconName: "plus"
+                    label: qsTr("New empty schedule")
+                    onTriggered: {
+                        ScheduleService.clearAll()
+                        AppState.clearScheduleSelection()
+                        AppState.liveScheduleIndex = -1
+                        AppState.libraryLiveActive = false
+                        AppState.clearLibraryPreview()
+                        root.close()
+                    }
+                }
                 }
             }
         }
-    }
 
-    // Inline component — keeps the action-item markup tight without leaking
-    // a separate file into the qrc index. Lives in the file scope so each
-    // declaration above stays a one-liner instead of a 20-line Item block.
-    component ActionItem : Item {
-        id: ai
-        property string iconName: ""
-        property string label: ""
-        property bool   emphasize: false
-        signal triggered()
+        // Inline component — keeps the action-item markup tight without leaking
+        // a separate file into the qrc index. Lives in the file scope so each
+        // declaration above stays a one-liner instead of a 20-line Item block.
+        component ActionItem : Item {
+            id: ai
+            property string iconName: ""
+            property string label: ""
+            property bool   emphasize: false
+            signal triggered()
 
-        width: parent ? parent.width : 0
-        height: visible ? 32 : 0
+            width: parent ? parent.width : 0
+            height: visible ? 32 : 0
 
-        Rectangle {
-            anchors.fill: parent
-            radius: 0
-            color: aiMa.containsMouse ? Theme.color.overlay : "transparent"
-
-            Row {
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.space.md
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: Theme.space.md
-
-                AppIcon {
-                    anchors.verticalCenter: parent.verticalCenter
-                    name: ai.iconName
-                    size: Theme.icon.sm
-                    color: Theme.color.textSecondary
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: ai.label
-                    color: Theme.color.textPrimary
-                    font.family: Theme.font.family
-                    font.pixelSize: Theme.font.bodySize
-                    font.weight: ai.emphasize ? Theme.font.weightMedium
-                                              : Theme.font.weightRegular
-                }
-            }
-            MouseArea {
-                id: aiMa
+            Rectangle {
                 anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: ai.triggered()
+                radius: 0
+                color: aiMa.containsMouse ? Theme.color.overlay : "transparent"
+
+                Row {
+                    anchors.left: parent.left
+                    anchors.leftMargin: Theme.space.md
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: Theme.space.md
+
+                    AppIcon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        name: ai.iconName
+                        size: Theme.icon.sm
+                        color: Theme.color.textSecondary
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: ai.label
+                        color: Theme.color.textPrimary
+                        font.family: Theme.font.family
+                        font.pixelSize: Theme.font.bodySize
+                        font.weight: ai.emphasize ? Theme.font.weightMedium
+                                                  : Theme.font.weightRegular
+                    }
+                }
+                MouseArea {
+                    id: aiMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: ai.triggered()
             }
         }
     }
