@@ -130,12 +130,13 @@ Item {
             spacing: 2
 
             // ── Saved schedules ─────────────────────────────────────────
-            // Gets whatever height the window leaves after the actions (at
-            // least three rows), and scrolls past that.
+            // Gets the height left below the Schedule button after the
+            // actions (at least three rows, when the popover slides up to
+            // make room), and scrolls past that.
             ListView {
                 id: savedList
                 width: contents.width
-                readonly property real _room: root.height - 16 - Theme.space.sm * 2
+                readonly property real _room: root.height - root.anchorY - 8 - Theme.space.sm * 2
                                               - actionsCol.implicitHeight - emptyState.height
                                               - contents.spacing * 2
                 height: Math.min(contentHeight, Math.max(38 * 3, _room))
@@ -144,14 +145,16 @@ Item {
                 model: ScheduleService.savedSchedules
                 ScrollBar.vertical: AppScrollBar {}
                 // Open on the loaded schedule, wherever it sits in the list.
-                Component.onCompleted: {
+                // A tick late: on completion the list hasn't its height yet.
+                function _showLoaded() {
                     const list = ScheduleService.savedSchedules
                     for (let i = 0; i < list.length; ++i)
                         if (list[i].id === ScheduleService.loadedScheduleId) {
-                            positionViewAtIndex(i, ListView.Contain)
+                            positionViewAtIndex(i, ListView.Center)
                             break
                         }
                 }
+                Component.onCompleted: Qt.callLater(_showLoaded)
                 delegate: Item {
                     id: savedRow
                     width: savedList.width
