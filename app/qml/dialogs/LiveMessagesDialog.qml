@@ -27,7 +27,7 @@ ModalShell {
     // open (below), not bound, so hiding the overlay does not switch tabs.
     property string pendingMode: "countdown"
     property string cdSubMode: "duration"    // "duration" | "until"
-    property string cdEndMode: "hold"        // "hold" | "message"
+    property string cdEndMode: "hold"        // "hold" | "hide" | "message"
 
     readonly property var _modeOrder: ["countdown", "countup", "clock", "message"]
 
@@ -69,10 +69,11 @@ ModalShell {
         case "countdown": {
             const endMessage = cdEndMode === "message" ? endMsgField.text : ""
             if (cdSubMode === "duration")
-                LiveMessages.startCountdown(_durationSeconds, captionField.text, endMessage)
+                LiveMessages.startCountdown(_durationSeconds, captionField.text, endMessage,
+                                            cdEndMode)
             else
                 LiveMessages.startCountdownUntil(cdHourField.value, cdMinuteField.value,
-                                                 captionField.text, endMessage)
+                                                 captionField.text, endMessage, cdEndMode)
             break
         }
         case "countup": LiveMessages.startCountup(); break
@@ -115,102 +116,11 @@ ModalShell {
             if (LiveMessages.countdownEndMode === "message") {
                 root.cdEndMode = "message"
                 endMsgField.text = LiveMessages.countdownEndMessage
+            } else if (LiveMessages.countdownEndMode === "hide") {
+                root.cdEndMode = "hide"
             }
         }
         _focusFirstField()
-    }
-
-    // ── Inline inputs ───────────────────────────────────────────────────
-    // A two or three digit number box. Up and Down step it.
-    component NumField: Rectangle {
-        id: nf
-        property int value: initial
-        property int maxValue: 59
-        property int initial: 0
-        signal accepted()
-        function focusInput() { nfInput.forceActiveFocus(); nfInput.selectAll() }
-
-        implicitWidth: 72
-        implicitHeight: 44
-        radius: 0
-        color: Theme.color.canvas
-        border.color: nfInput.activeFocus ? Theme.color.brand : Theme.color.borderStrong
-        border.width: 1
-
-        function _set(v) {
-            nf.value = Math.max(0, Math.min(nf.maxValue, v))
-            nfInput.text = LiveMessages.pad2(nf.value)
-            nfInput.selectAll()
-        }
-
-        TextInput {
-            id: nfInput
-            anchors.fill: parent
-            anchors.margins: 4
-            horizontalAlignment: TextInput.AlignHCenter
-            verticalAlignment: TextInput.AlignVCenter
-            color: Theme.color.textPrimary
-            font.family: Theme.font.family
-            font.pixelSize: Theme.font.titleSize + 4
-            font.weight: Theme.font.weightSemiBold
-            font.features: { "tnum": 1 }
-            selectByMouse: true
-            activeFocusOnTab: true
-            maximumLength: String(nf.maxValue).length
-            validator: IntValidator { bottom: 0; top: nf.maxValue }
-            text: LiveMessages.pad2(nf.initial)
-            onTextChanged: {
-                const v = parseInt(text, 10)
-                nf.value = isNaN(v) ? 0 : Math.min(v, nf.maxValue)
-            }
-            onActiveFocusChanged: if (activeFocus) selectAll()
-            onEditingFinished: text = LiveMessages.pad2(nf.value)
-            onAccepted: nf.accepted()
-            Keys.onUpPressed:   nf._set(nf.value + 1)
-            Keys.onDownPressed: nf._set(nf.value - 1)
-            HoverHandler { cursorShape: Qt.IBeamCursor }
-        }
-    }
-
-    component TextBox: Rectangle {
-        id: tb
-        property alias text: tbInput.text
-        property string placeholder: ""
-        signal accepted()
-        function focusInput() { tbInput.forceActiveFocus(); tbInput.selectAll() }
-
-        implicitHeight: 40
-        radius: 0
-        color: Theme.color.canvas
-        border.color: tbInput.activeFocus ? Theme.color.brand : Theme.color.borderStrong
-        border.width: 1
-        Behavior on border.color { ColorAnimation { duration: Theme.motion.instant } }
-
-        TextInput {
-            id: tbInput
-            anchors.fill: parent
-            anchors.leftMargin: Theme.space.md
-            anchors.rightMargin: Theme.space.md
-            verticalAlignment: TextInput.AlignVCenter
-            color: Theme.color.textPrimary
-            font.family: Theme.font.family
-            font.pixelSize: Theme.font.bodySize
-            selectByMouse: true
-            activeFocusOnTab: true
-            maximumLength: 200
-            clip: true
-            onAccepted: tb.accepted()
-            HoverHandler { cursorShape: Qt.IBeamCursor }
-
-            Text {
-                visible: tbInput.text.length === 0
-                anchors.verticalCenter: parent.verticalCenter
-                text: tb.placeholder
-                color: Theme.color.textTertiary
-                font.family: Theme.font.family
-                font.pixelSize: Theme.font.bodySize
-            }
-        }
     }
 
     component FieldLabel: Text {
@@ -282,7 +192,7 @@ ModalShell {
                             ColumnLayout {
                                 spacing: 2
                                 FieldLabel { text: qsTr("Minutes") }
-                                NumField {
+                                DigitField {
                                     id: cdMinField
                                     initial: 5
                                     maxValue: 999
@@ -298,7 +208,7 @@ ModalShell {
                             ColumnLayout {
                                 spacing: 2
                                 FieldLabel { text: qsTr("Seconds") }
-                                NumField {
+                                DigitField {
                                     id: cdSecField
                                     initial: 0
                                     maxValue: 59
@@ -315,7 +225,7 @@ ModalShell {
                                 ColumnLayout {
                                     spacing: 2
                                     FieldLabel { text: qsTr("Hour") }
-                                    NumField {
+                                    DigitField {
                                         id: cdHourField
                                         initial: 10
                                         maxValue: 23
@@ -331,7 +241,7 @@ ModalShell {
                                 ColumnLayout {
                                     spacing: 2
                                     FieldLabel { text: qsTr("Minute") }
-                                    NumField {
+                                    DigitField {
                                         id: cdMinuteField
                                         initial: 30
                                         maxValue: 59
@@ -348,7 +258,7 @@ ModalShell {
                             Layout.fillWidth: true
                             spacing: 2
                             FieldLabel { text: qsTr("Caption (optional)") }
-                            TextBox {
+                            LineField {
                                 id: captionField
                                 Layout.fillWidth: true
                                 placeholder: qsTr("For example, Service begins in")
@@ -359,11 +269,12 @@ ModalShell {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: Theme.space.sm
-                            FieldLabel { text: qsTr("At zero") }
+                            FieldLabel { text: qsTr("When the countdown reaches 00:00") }
                             SegmentedControl {
                                 Layout.fillWidth: true
                                 options: [
-                                    { value: "hold",    label: qsTr("Stay on 00:00") },
+                                    { value: "hold",    label: qsTr("Keep showing 00:00") },
+                                    { value: "hide",    label: qsTr("Take it off screen") },
                                     { value: "message", label: qsTr("Show a message") }
                                 ]
                                 current: root.cdEndMode
@@ -372,7 +283,18 @@ ModalShell {
                                     if (v === "message") endMsgField.focusInput()
                                 }
                             }
-                            TextBox {
+                            // Spells out what the audience will see, so the
+                            // choice is never a guess.
+                            Hint {
+                                text: root.cdEndMode === "hide"
+                                      ? qsTr("The countdown leaves the audience screen by itself at 00:00.")
+                                      : root.cdEndMode === "message"
+                                        ? (endMsgField.text.trim().length > 0
+                                           ? qsTr("At 00:00 the countdown is replaced by this message, which stays until you press Hide.")
+                                           : qsTr("Type the message to show at 00:00. Left empty, 00:00 stays on screen."))
+                                        : qsTr("The countdown stays on the audience screen showing 00:00 until you press Hide.")
+                            }
+                            LineField {
                                 id: endMsgField
                                 visible: root.cdEndMode === "message"
                                 Layout.fillWidth: true
@@ -417,7 +339,7 @@ ModalShell {
                             FieldLabel { text: qsTr("24-hour time"); Layout.fillWidth: true }
                             ToggleSwitch {
                                 value: LiveMessages.clock24h
-                                onToggled: LiveMessages.clock24h = !LiveMessages.clock24h
+                                onToggled: LiveMessages.setStyle("clock24h", !LiveMessages.clock24h)
                             }
                         }
                         RowLayout {
@@ -426,7 +348,7 @@ ModalShell {
                             FieldLabel { text: qsTr("Show seconds"); Layout.fillWidth: true }
                             ToggleSwitch {
                                 value: LiveMessages.clockShowSeconds
-                                onToggled: LiveMessages.clockShowSeconds = !LiveMessages.clockShowSeconds
+                                onToggled: LiveMessages.setStyle("clockShowSeconds", !LiveMessages.clockShowSeconds)
                             }
                         }
                     }
@@ -438,7 +360,7 @@ ModalShell {
                             Layout.fillWidth: true
                             spacing: 2
                             FieldLabel { text: qsTr("Message") }
-                            TextBox {
+                            LineField {
                                 id: msgField
                                 Layout.fillWidth: true
                                 placeholder: qsTr("Type a message")
@@ -504,7 +426,7 @@ ModalShell {
                             { value: "bottom", label: qsTr("Bottom") }
                         ]
                         current: LiveMessages.position
-                        onChanged: function(v) { LiveMessages.position = v }
+                        onChanged: function(v) { LiveMessages.setStyle("position", v) }
                     }
                 }
                 ColumnLayout {
@@ -519,7 +441,7 @@ ModalShell {
                             { value: "solid", label: qsTr("Solid") }
                         ]
                         current: LiveMessages.background
-                        onChanged: function(v) { LiveMessages.background = v }
+                        onChanged: function(v) { LiveMessages.setStyle("background", v) }
                     }
                 }
             }

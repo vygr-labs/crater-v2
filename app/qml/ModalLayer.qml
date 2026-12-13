@@ -22,6 +22,13 @@ Item {
         sourceComponent: SettingsDialog { }
     }
 
+    // ── Stage display: its timer and messages (StageDialog) ────────────
+    Loader {
+        anchors.fill: parent
+        active: AppState.activeModal === "stage"
+        sourceComponent: StageDialog { }
+    }
+
     // ── Song editor ─────────────────────────────────────────────────────
     Loader {
         anchors.fill: parent

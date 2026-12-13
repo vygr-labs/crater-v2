@@ -260,13 +260,21 @@ private:
     Q_PROPERTY(QVariantMap consoleLayout READ consoleLayout NOTIFY consoleLayoutChanged)
 
     // What the stage display (StageScene) shows and how large its text is.
-    // Keys: showNext, showNotes, showClock, showTimer (bools, default true)
-    // and textScale (percent, 80 to 140, default 100). The getter fills the
-    // default for any key never set, so QML always sees all five. Global,
+    // Keys: showNext, showNotes, showClock, showTimer, showAudience (bools,
+    // default true), textScale (percent, 80 to 140, default 100),
+    // clockFormat ("auto" | "12h" | "24h") and warnMinutes (0 to 15, default
+    // 2; 0 never warns). The getter fills the default for any key never set,
+    // so QML always sees every key. Global,
     // not per profile, for the same reason as consoleLayout: it describes
     // the monitor in this building. Stored as one JSON object under
     // Settings/stageDisplay. Writes go through setStageDisplayValue().
     Q_PROPERTY(QVariantMap stageDisplay READ stageDisplay NOTIFY stageDisplayChanged)
+
+    // The audience overlay's look (LiveMessages): position ("top" |
+    // "center" | "bottom"), background ("none" | "dim" | "solid"), clock24h
+    // and clockShowSeconds. Complete, defaults filled in. Stored as JSON in
+    // Settings/overlayStyle; writes go through setOverlayStyleValue().
+    Q_PROPERTY(QVariantMap overlayStyle READ overlayStyle NOTIFY overlayStyleChanged)
 
     // ── Library search presentation ──────────────────────────────────────
     // How the library tabs present FTS search results. All default ON so the
@@ -417,6 +425,9 @@ public:
     // Set one stage display key. An unknown key, or a value of the wrong
     // type, is ignored. textScale is clamped to its range.
     Q_INVOKABLE void setStageDisplayValue(const QString& key, const QVariant& value);
+    QVariantMap overlayStyle() const;
+    // Unknown keys and values of the wrong type or out of range are ignored.
+    Q_INVOKABLE void setOverlayStyleValue(const QString& key, const QVariant& value);
 
 signals:
     void themeModeChanged();
@@ -469,6 +480,7 @@ signals:
     void globalSearchActionsChanged();
     void consoleLayoutChanged();
     void stageDisplayChanged();
+    void overlayStyleChanged();
 
 private:
     struct Impl;

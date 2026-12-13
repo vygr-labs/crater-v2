@@ -43,6 +43,17 @@ Item {
     readonly property bool _showClock: _opts.showClock !== false
     readonly property bool _showTimer: _opts.showTimer !== false && StageTimer.active
     readonly property real _scale: (_opts.textScale || 100) / 100
+    // What the audience overlay is showing (a countdown, a message), as a
+    // tag in the header: the speaker should know what the room can see.
+    readonly property bool _showAudience: _opts.showAudience !== false && LiveMessages.active
+    // "auto" follows the system's time format.
+    readonly property bool _clock12h: {
+        const f = _opts.clockFormat || "auto"
+        if (f === "12h") return true
+        if (f === "24h") return false
+        return /a/i.test(Qt.locale().timeFormat(Locale.ShortFormat))
+    }
+    readonly property string _clockPattern: _clock12h ? "h:mm AP" : "HH:mm"
 
     // ── Live state ──────────────────────────────────────────────────────
     // Read straight off ProjectionService, exactly like ProjectionScene.
@@ -82,6 +93,83 @@ Item {
     readonly property string _curSection: (_kind === "song" && _cur && _cur.label) || ""
 
     readonly property bool _hasLive: _kind.length > 0 && _pageCount > 0
+
+    // Media has no words to read. The body shows the picture, or plays the
+    // video with its timing, instead of an empty screen.
+    //
+    // A presentation slide that is only a picture or a video (an
+    // announcements deck, typically) counts too: it has a background and no
+    // words, so the stage shows what the audience sees.
+    function _pictureSlide(page) {
+        if (_kind !== "presentation" || !page || !(page.mediaId > 0)) return null
+        const words = String(page.content || "") + String(page.title || "")
+                    + String(page.subtitle || "") + String(page.bodyRight || "")
+        if (words.trim().length > 0) return null
+        // Only when the audience really shows it: the slide's design (or the
+        // theme's default, when the deck runs under another theme) must have
+        // a picture slot. Otherwise the stage would play a video nobody in
+        // the room can see, and be its only decoder.
+        const theme = AppState.resolveItemTheme(_item, "primary")
+        const slots = ThemeService.layoutSlots((theme && theme.tokens) || ({}), page.layout || "")
+        if (!slots || slots.image !== true) return null
+        const m = MediaService.byId(page.mediaId)
+        return (m && m.path && (m.type === "image" || m.type === "video")) ? m : null
+    }
+    readonly property var _slideMedia: _pictureSlide(_cur)
+    // The next slide's picture, for the Next box: the image itself, or a
+    // video's thumbnail ("" until the thumbnailer has made one).
+    readonly property string _nextPicture: {
+        const m = _pictureSlide(_next)
+        if (!m) return ""
+        if (m.type === "image") return "file:///" + m.path
+        // Read readyCounter so a thumbnail made after this ran still shows.
+        const _ = VideoThumbnailer.readyCounter
+        const t = VideoThumbnailer.thumbnailPathFor(Number(_next.mediaId))
+        return t ? "file:///" + t : ""
+    }
+    readonly property bool   _isMedia: _kind === "image" || _kind === "video" || _kind === "pdf"
+                                       || _slideMedia !== null
+    // What the media panel shows: "image" | "video" | "pdf", and its file.
+    readonly property string _mediaKind: _slideMedia ? _slideMedia.type : _kind
+    readonly property string _mediaPath: _slideMedia ? _slideMedia.path
+                                       : ((_item && _item.mediaPath) || "")
+    // A video item plays once unless it is set to loop; a slide background
+    // always loops. Passed to the shared player so the stage never changes it.
+    readonly property bool _mediaLoop: _slideMedia ? true
+        : !(_item && _item.loopVideo === false)
+
+    // A live video's timing, for the header and the progress line. Read off
+    // the shared player through stageTransport (in the media panel).
+    readonly property bool _videoOn: _hasLive && _mediaKind === "video" && _mediaPath.length > 0
+                                     && stageTransport.available && stageTransport.duration > 0
+    readonly property real _vLeftMs: Math.max(0, stageTransport.duration - stageTransport.position)
+    readonly property bool _vPaused: !stageTransport.playing && !stageTransport.atEnd
+    readonly property bool _vEnded: stageTransport.atEnd && !stageTransport.loop
+    // The last ten seconds of a clip that ends: time to stand up.
+    readonly property bool _vEnding: stageTransport.playing && !stageTransport.loop && _vLeftMs <= 10000
+    readonly property color _vTone: _vEnded ? _dim : (_vPaused || _vEnding) ? _notesFg : _accent
+    // The room hears nothing: a slide background never plays sound, the item
+    // is muted, or the audience window is closed (sound follows it).
+    readonly property bool _vNoSound: _slideMedia !== null
+                                      || !!(_item && _item.muted === true)
+                                      || !OutputService.projectionOpen
+
+    // Auto-advance (Settings > Song > Auto-advance) stepping the live item:
+    // how long until the next page. _now ticks only while it runs.
+    property real _now: Date.now()
+    readonly property bool _advancing: AppState.autoAdvanceDueAt > 0 && _hasLive && !_clear
+    readonly property int _advanceLeftS:
+        Math.max(0, Math.ceil((AppState.autoAdvanceDueAt - _now) / 1000))
+    Timer {
+        interval: 250
+        repeat: true
+        running: stage._advancing
+        triggeredOnStart: true
+        onTriggered: stage._now = Date.now()
+    }
+
+    // Split-screen scripture carries both passages on every page.
+    readonly property bool _isSplit: !!(_cur && _cur.layout === "split")
     readonly property bool _blanked: _clear || _logo
 
     // ── What comes next ─────────────────────────────────────────────────
@@ -153,6 +241,7 @@ Item {
         return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
     }
 
+    // A small outlined tag under a playing video: PLAYING, LOOPS, NO SOUND.
     // No anchors on the root: a Loader already sizes its item, and a component
     // that anchors to its own parent cannot be embedded anywhere that wants to
     // place it (a future stage-preview tile in the console, for instance).
@@ -172,8 +261,9 @@ Item {
             id: liveLabel
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(0, parent.width - status.width - counter.width - timer.width
-                                  - clock.width - stage._pad * 4)
+            width: Math.max(0, parent.width - audience.width - status.width - counter.width
+                                  - videoTime.width - advance.width - timer.width - clock.width
+                                  - stage._pad * 7)
             text: stage._curSection.length > 0
                   ? stage._itemTitle + "  ·  " + stage._curSection
                   : stage._itemTitle
@@ -189,6 +279,44 @@ Item {
         // screen believing their point is up. A tag up here says so without
         // covering the words, which stay readable through a blank: that is
         // the reason to blank in the first place.
+        // What the audience overlay shows right now: "ON SCREEN  04:32" for
+        // a countdown, or the start of a message.
+        Row {
+            id: audience
+            anchors.right: status.left
+            anchors.rightMargin: stage._pad
+            anchors.verticalCenter: parent.verticalCenter
+            visible: stage._showAudience
+            width: visible ? Math.min(implicitWidth, header.width * 0.35) : 0
+            spacing: Math.round(stage._pad * 0.4)
+            clip: true
+
+            Text {
+                id: audienceLabel
+                anchors.baseline: audienceValue.baseline
+                text: qsTr("ON SCREEN")
+                color: stage._dim
+                font.family: Theme.font.family
+                font.pixelSize: Math.round(stage._chromeSize * 0.7)
+                font.weight: Theme.font.weightBold
+                font.letterSpacing: 1
+            }
+            Text {
+                id: audienceValue
+                width: Math.min(implicitWidth,
+                                header.width * 0.35 - audienceLabel.implicitWidth - audience.spacing)
+                elide: Text.ElideRight
+                // The overlay's clock would only repeat this display's own,
+                // perhaps in the other 12/24-hour format, so it just says so.
+                text: LiveMessages.mode === "clock" ? qsTr("Clock") : LiveMessages.text
+                color: stage._accent
+                font.family: Theme.font.family
+                font.pixelSize: stage._chromeSize
+                font.weight: Theme.font.weightSemiBold
+                font.features: { "tnum": 1 }
+            }
+        }
+
         Rectangle {
             id: status
             anchors.right: counter.left
@@ -213,7 +341,7 @@ Item {
 
         Text {
             id: counter
-            anchors.right: timer.left
+            anchors.right: videoTime.left
             anchors.rightMargin: stage._pad
             anchors.verticalCenter: parent.verticalCenter
             visible: stage._pageCount > 1
@@ -224,10 +352,99 @@ Item {
             font.pixelSize: stage._chromeSize
         }
 
-        // The service timer or countdown, started from the console's Stage
-        // timer menu. Labelled, so twelve minutes left is never read as the
-        // time of day. Amber for the last two minutes of a countdown, red
-        // and counting up once it is over.
+        // A live video: "VIDEO 1:31 · ends 19:29". Up here, not over the
+        // picture, so the video keeps the whole body. Amber when paused and
+        // for its last ten seconds, grey once it has ended.
+        Row {
+            id: videoTime
+            anchors.right: advance.left
+            anchors.rightMargin: stage._pad
+            anchors.verticalCenter: parent.verticalCenter
+            visible: stage._videoOn
+            width: visible ? implicitWidth : 0
+            spacing: Math.round(stage._pad * 0.4)
+
+            Text {
+                anchors.baseline: videoValue.baseline
+                text: stage._vEnded ? qsTr("VIDEO ENDED")
+                    : stage._vPaused ? qsTr("VIDEO PAUSED")
+                    : qsTr("VIDEO LEFT")
+                color: stage._vTone
+                font.family: Theme.font.family
+                font.pixelSize: Math.round(stage._chromeSize * 0.7)
+                font.weight: Theme.font.weightBold
+                font.letterSpacing: 1
+            }
+            Text {
+                id: videoValue
+                visible: !stage._vEnded
+                text: StageTimer._format(Math.ceil(stage._vLeftMs / 1000))
+                color: stage._vTone
+                font.family: Theme.font.family
+                font.pixelSize: stage._chromeSize
+                font.weight: Theme.font.weightBold
+                font.features: { "tnum": 1 }
+            }
+            Text {
+                anchors.baseline: videoValue.baseline
+                // Hidden while paused: the end time would only drift.
+                visible: !stage._vEnded && (stageTransport.loop || stageTransport.playing)
+                text: stageTransport.loop ? qsTr("LOOPS")
+                    : qsTr("ENDS %1").arg(Qt.formatDateTime(
+                          new Date(Date.now() + stage._vLeftMs), stage._clockPattern))
+                color: stage._dim
+                font.family: Theme.font.family
+                font.pixelSize: Math.round(stage._chromeSize * 0.7)
+                font.weight: Theme.font.weightBold
+                font.letterSpacing: 1
+            }
+            Text {
+                anchors.baseline: videoValue.baseline
+                visible: stage._vNoSound
+                text: qsTr("NO SOUND")
+                color: stage._dim
+                font.family: Theme.font.family
+                font.pixelSize: Math.round(stage._chromeSize * 0.7)
+                font.weight: Theme.font.weightBold
+                font.letterSpacing: 1
+            }
+        }
+
+        // Auto-advance about to move on: "NEXT IN 0:07", so a speaker reading
+        // an announcement slide knows how long it stays up.
+        Row {
+            id: advance
+            anchors.right: timer.left
+            anchors.rightMargin: stage._pad
+            anchors.verticalCenter: parent.verticalCenter
+            visible: stage._advancing
+            width: visible ? implicitWidth : 0
+            spacing: Math.round(stage._pad * 0.4)
+            Text {
+                anchors.baseline: advanceValue.baseline
+                text: qsTr("NEXT IN")
+                color: stage._dim
+                font.family: Theme.font.family
+                font.pixelSize: Math.round(stage._chromeSize * 0.7)
+                font.weight: Theme.font.weightBold
+                font.letterSpacing: 1
+            }
+            Text {
+                id: advanceValue
+                text: StageTimer._format(stage._advanceLeftS)
+                color: stage._accent
+                font.family: Theme.font.family
+                font.pixelSize: stage._chromeSize
+                font.weight: Theme.font.weightBold
+                font.features: { "tnum": 1 }
+            }
+        }
+
+        // The service timer or countdown, started from the Stage dialog.
+        // Labelled, so twelve minutes left is never read as the time of
+        // day. Amber near the end of a countdown (how near is Settings >
+        // Stage display > Countdown warning), red and counting up once it
+        // is over.
         Row {
             id: timer
             anchors.right: clock.left
@@ -289,7 +506,12 @@ Item {
 
             property string now: ""
             text: now
-            Component.onCompleted: now = Qt.formatDateTime(new Date(), "HH:mm")
+            function refresh() { now = Qt.formatDateTime(new Date(), stage._clockPattern) }
+            Component.onCompleted: refresh()
+            Connections {
+                target: stage
+                function on_ClockPatternChanged() { clock.refresh() }
+            }
 
             Timer {
                 // 15 s rather than 1 s: the display shows minutes, so a
@@ -299,7 +521,7 @@ Item {
                 interval: 15000
                 running: true
                 repeat: true
-                onTriggered: clock.now = Qt.formatDateTime(new Date(), "HH:mm")
+                onTriggered: clock.refresh()
             }
         }
     }
@@ -312,6 +534,67 @@ Item {
         // state shows across the whole width, not only in the tag.
         height: stage._blanked ? Math.max(2, Math.round(stage._pad / 5)) : 1
         color: stage._blanked ? stage._notesFg : stage._rule
+    }
+
+    // How far through the live video, as a thin line in the gap under the
+    // header: no room taken from the picture.
+    Rectangle {
+        id: videoProgress
+        anchors { top: headerRule.bottom; left: parent.left; right: parent.right }
+        anchors.topMargin: Math.round(stage._pad * 0.25)
+        anchors.leftMargin: stage._pad
+        anchors.rightMargin: stage._pad
+        visible: stage._videoOn
+        height: Math.max(3, Math.round(stage._pad * 0.18))
+        color: stage._rule
+        Rectangle {
+            height: parent.height
+            width: parent.width * Math.min(1, stageTransport.position
+                                              / Math.max(1, stageTransport.duration))
+            color: stage._vTone
+        }
+    }
+
+    // ── Message from the operator ───────────────────────────────────────
+    // "Wrap up", "Five minutes": sent from the Stage dialog, for this screen
+    // only. Light on dark so it is the brightest thing on the display, and
+    // it flashes when it arrives so a speaker looking at their notes still
+    // catches it. It stays until the operator clears it.
+    Rectangle {
+        id: messageBanner
+        anchors { top: headerRule.bottom; left: parent.left; right: parent.right }
+        anchors.topMargin: visible ? stage._pad : 0
+        anchors.leftMargin: stage._pad
+        anchors.rightMargin: stage._pad
+        visible: StageMessage.shown
+        height: visible ? messageText.height + stage._pad : 0
+        color: stage._text
+
+        Text {
+            id: messageText
+            anchors.centerIn: parent
+            width: parent.width - stage._pad * 2
+            text: StageMessage.text
+            color: stage._bg
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+            font.family: Theme.font.family
+            font.pixelSize: Math.round(stage._titleSize * 1.4)
+            font.weight: Theme.font.weightBold
+        }
+
+        SequentialAnimation {
+            id: flash
+            loops: 3
+            NumberAnimation { target: messageBanner; property: "opacity"; to: 0.15; duration: 220 }
+            NumberAnimation { target: messageBanner; property: "opacity"; to: 1.0;  duration: 220 }
+        }
+        Connections {
+            target: StageMessage
+            function onSendCountChanged() { flash.restart() }
+        }
     }
 
     // ── Footer: speaker notes and what is next ──────────────────────────
@@ -331,9 +614,12 @@ Item {
         readonly property real _spacing: Math.round(stage._pad * 0.4)
         // Next only needs its label and two lines. Notes are prose the
         // preacher reads, so they get a fixed share of the screen.
+        readonly property real _thumbH: Math.round(stage.height * 0.16)
         readonly property real _nextNeeds: _inset * 2 + nextHead.implicitHeight
                                            + (stage._nextLines.length > 0
                                               ? _spacing + nextLines.implicitHeight : 0)
+                                           + (stage._nextPicture.length > 0
+                                              ? _spacing + _thumbH : 0)
         height: !visible ? 0
               : _hasNotes ? Math.max(Math.round(stage.height * 0.30), _nextNeeds)
               : _nextNeeds
@@ -418,6 +704,18 @@ Item {
                     font.pixelSize: stage._footSize
                     font.letterSpacing: 1
                 }
+                // A picture slide coming up: show it, small.
+                Image {
+                    visible: stage._nextPicture.length > 0
+                    width: parent.width
+                    height: visible ? footer._thumbH : 0
+                    source: stage._nextPicture
+                    sourceSize.height: 216
+                    fillMode: Image.PreserveAspectFit
+                    horizontalAlignment: Image.AlignLeft
+                    asynchronous: true
+                    retainWhileLoading: true
+                }
                 Text {
                     id: nextLines
                     visible: stage._nextLines.length > 0
@@ -448,19 +746,29 @@ Item {
     Item {
         id: body
         anchors {
-            top: headerRule.bottom
+            top: messageBanner.visible ? messageBanner.bottom : headerRule.bottom
             left: parent.left
             right: parent.right
             bottom: footer.visible ? footer.top : parent.bottom
         }
         anchors.margins: stage._pad
-        visible: stage._hasLive
+        visible: stage._hasLive && !stage._isMedia
         clip: true
 
         // A presentation is a heading with points under it, read like a
         // page. Lyrics and scripture are centred, as on the audience screen.
         readonly property bool _isPage: stage._kind === "presentation"
-        readonly property string _html: stage._rich(stage._curText)
+        // Split scripture: both passages, each under its reference, one
+        // above the other. Side by side would halve the size they can read.
+        readonly property string _html: {
+            if (!stage._isSplit) return stage._rich(stage._curText)
+            const ref = function(r) {
+                return r ? "<span style=\"color:" + stage._accent + "\">"
+                           + stage._escape(r) + "</span><br>" : ""
+            }
+            return ref(stage._cur.ref) + stage._rich(stage._curText)
+                 + "<br><br>" + ref(stage._cur.refRight) + stage._rich(stage._cur.contentRight || "")
+        }
         readonly property real _titleRatio: 1.15
 
         property int _size: stage._bodyMax
@@ -549,6 +857,77 @@ Item {
                 font.family: Theme.font.family
                 font.pixelSize: body._size
                 font.weight: Theme.font.weightMedium
+            }
+        }
+    }
+
+    // ── Media: the picture, or the video playing with its timing ────────
+    // A video is NOT decoded a second time. MediaMonitor subscribes to the
+    // shared player the audience output already runs (MediaPlaybackService),
+    // so the stage gets the same frames, in step, for the cost of drawing
+    // them. Muted: this subscriber never asks for sound, so the audience
+    // audio is untouched. It passes the item's own loop flag, so the stage
+    // cannot change how the clip ends either.
+    Item {
+        id: mediaPanel
+        anchors {
+            top: messageBanner.visible ? messageBanner.bottom : headerRule.bottom
+            left: parent.left
+            right: parent.right
+            bottom: footer.visible ? footer.top : parent.bottom
+        }
+        anchors.margins: stage._pad
+        visible: stage._hasLive && stage._isMedia
+
+        readonly property bool _video: stage._mediaKind === "video" && stage._mediaPath.length > 0
+        readonly property bool _picture: stage._mediaKind === "image" && stage._mediaPath.length > 0
+
+        MediaTransport {
+            id: stageTransport
+            source: mediaPanel._video ? "file:///" + stage._mediaPath : ""
+        }
+
+        MediaMonitor {
+            id: stageMedia
+            // The whole panel, nothing drawn over it: the pastor watches the
+            // video from the pulpit. Its timing lives in the header.
+            anchors.fill: parent
+            visible: mediaPanel.visible && (mediaPanel._video || mediaPanel._picture)
+            mediaKind: visible ? stage._mediaKind : ""
+            mediaPath: visible ? stage._mediaPath : ""
+            muted: true
+            fitMode: "contain"
+            loop: stage._mediaLoop
+        }
+
+        // A PDF has no picture here yet: say what it is rather than leave a
+        // blank panel.
+        Column {
+            anchors.centerIn: parent
+            width: parent.width
+            visible: stage._mediaKind === "pdf"
+            spacing: Math.round(stage._pad * 0.5)
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: qsTr("PDF")
+                color: stage._dim
+                font.family: Theme.font.family
+                font.pixelSize: stage._chromeSize
+                font.weight: Theme.font.weightBold
+                font.letterSpacing: 2
+            }
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                text: stage._itemTitle
+                color: stage._text
+                wrapMode: Text.Wrap
+                maximumLineCount: 2
+                elide: Text.ElideRight
+                font.family: Theme.font.family
+                font.pixelSize: stage._titleSize
+                font.weight: Theme.font.weightBold
             }
         }
     }

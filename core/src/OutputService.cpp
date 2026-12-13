@@ -165,7 +165,10 @@ struct OutputService::Impl
     bool                           projectionOpen  = false;
     OutputService::ProjectionMode  mode            = OutputService::Fullscreen;
     bool                           modeIsUserSet   = false;
-    QSettings                      settings{QStringLiteral("Voyager Labs"), QStringLiteral("Crater")};
+    // Through profile::openGlobalSettings so a test gets a scratch file,
+    // never the real preferences of the machine it runs on.
+    std::unique_ptr<QSettings>     globalStore     = profile::openGlobalSettings();
+    QSettings&                     settings        = *globalStore;
     // Each output's pinned themes are theme ids, which only mean something
     // inside one profile's app.sqlite, so they follow the active profile
     // (ARCHITECTURE.md §12.2). Everything else about an output (screen,
