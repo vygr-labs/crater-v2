@@ -25,6 +25,9 @@ Rectangle {
     // ── Props from AppState ───────────────────────────────────────────
     property int    themeId: -1          // -1 = new theme
     property string themeKind: "song"
+    // A theme saved as new or as a copy becomes the one the audience sees,
+    // the way picking it in the Messages dialog would.
+    property bool   useOnScreen: false
 
     // ── Working state ─────────────────────────────────────────────────
     // Expose the WorkingTheme instance as a property on the workspace so
@@ -246,7 +249,8 @@ Rectangle {
         }
     }
     function _overlayCaptionFor(id) {
-        return (id === "clock" || id === "message") ? "" : qsTr("Service starts in")
+        return id === "countUp" ? qsTr("Sermon")
+             : (id === "clock" || id === "message") ? "" : qsTr("Service starts in")
     }
     // The right-hand passage of a split screen slide.
     readonly property string mockScriptureRefRight:  "Romans 5:8 (KJV)"
@@ -397,6 +401,7 @@ Rectangle {
             if (newId > 0) {
                 workspace.themeId = newId
                 workspace.savedIndex = workspace.historyIndex
+                _putOnScreen(newId)
                 AppState.closeThemeEditor()
             } else {
                 saveError = qsTr("Could not save theme. Check the log for details.")
@@ -430,11 +435,18 @@ Rectangle {
             workspace.themeId = newId
             workspace.themeName = name
             workspace.savedIndex = workspace.historyIndex
+            _putOnScreen(newId)
             AppState.closeThemeEditor()
         } else {
             saveError = qsTr("Could not save theme. Check the log for details.")
             saveErrorClearTimer.restart()
         }
+    }
+
+    function _putOnScreen(newId) {
+        if (!useOnScreen || newId <= 0) return
+        OutputService.setThemeIdFor("primary", themeKind, 0)
+        ThemeService.setDefaultFor(themeKind, newId)
     }
 
     Timer {

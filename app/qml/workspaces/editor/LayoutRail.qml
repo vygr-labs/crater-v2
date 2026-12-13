@@ -121,10 +121,14 @@ Rectangle {
         const last = wt.layouts.length <= 1
         const name = l.name || layoutId
 
+        // A timers & messages theme shows only its four named designs, so a
+        // copy (which gets a custom id) would never reach the screen.
+        const canDuplicate = ws.themeKind !== "overlay"
         AppState.openContextMenuAt(originItem, mouseX, mouseY, [
             { label: qsTr("Rename…"), iconName: "edit",
               action: function() { root._promptRename(layoutId, name) } },
             { label: qsTr("Duplicate"), iconName: "copy",
+              visible: canDuplicate,
               action: function() {
                   const id = wt.duplicateLayout(layoutId)
                   if (id) { wt.setCurrentLayout(id); ws.saveToHistory() }
@@ -149,7 +153,7 @@ Rectangle {
             { label: qsTr("Delete design"), iconName: "trash", destructive: true,
               enabled: !last,
               action: function() { wt.removeLayout(layoutId); ws.saveToHistory() } }
-        ], { menuWidth: 200 })
+        ].filter(function(it) { return it.visible !== false }), { menuWidth: 200 })
     }
 
     function _openAddMenu(originItem) {

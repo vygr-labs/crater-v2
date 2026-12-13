@@ -76,7 +76,7 @@ ModalShell {
                                                  captionField.text, endMessage, cdEndMode)
             break
         }
-        case "countup": LiveMessages.startCountup(); break
+        case "countup": LiveMessages.startCountup(cuCaptionField.text); break
         case "clock":   LiveMessages.showClock(); break
         case "message": LiveMessages.showMessage(msgField.text.trim()); break
         }
@@ -134,7 +134,7 @@ ModalShell {
     }
     function _editTheme(id) {
         AppState.closeModal()
-        AppState.openThemeEditor(id, "overlay")
+        AppState.openThemeEditor(id, "overlay", true)
     }
 
     function _modeLabel(m) {
@@ -166,6 +166,8 @@ ModalShell {
         if (LiveMessages.active) pendingMode = LiveMessages.mode
         if (LiveMessages.active && LiveMessages.mode === "message")
             msgField.text = LiveMessages.message
+        if (LiveMessages.active && LiveMessages.mode === "countup")
+            cuCaptionField.text = LiveMessages.caption
         if (LiveMessages.active && LiveMessages.mode === "countdown") {
             captionField.text = LiveMessages.caption
             if (LiveMessages.countdownEndMode === "message") {
@@ -365,6 +367,17 @@ ModalShell {
                         Hint {
                             text: qsTr("Starts at 00:00 when you show it. Pause, resume or reset it here while it is on screen.")
                         }
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            FieldLabel { text: qsTr("Caption (optional)") }
+                            LineField {
+                                id: cuCaptionField
+                                Layout.fillWidth: true
+                                placeholder: qsTr("For example, Sermon")
+                                onAccepted: root._show()
+                            }
+                        }
                         RowLayout {
                             spacing: Theme.space.sm
                             GhostButton {
@@ -533,7 +546,8 @@ ModalShell {
                         anchors.margins: 1
                         shown:      true
                         text:       root._previewText
-                        caption:    root.pendingMode === "countdown" ? captionField.text : ""
+                        caption:    root.pendingMode === "countdown" ? captionField.text
+                                  : root.pendingMode === "countup"   ? cuCaptionField.text : ""
                         isMessage:  root.pendingMode === "message"
                         mode:       root.pendingMode
                     }

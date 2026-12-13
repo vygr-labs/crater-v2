@@ -34,7 +34,7 @@ it reads as a theme with exactly one layout.
 ```jsonc
 {
   "name": "Aurora Scripture",                 // required, non-empty
-  "kind": "scripture",                        // required: song | scripture | presentation | strongs
+  "kind": "scripture",                        // required: song | scripture | presentation | strongs | overlay
   "tokens": {
     "version": 3,                             // required, exactly 3
     "canvas": { "width": 1920, "height": 1080 },   // required, both > 0
@@ -197,7 +197,7 @@ shows a picture.
 
 | Field        | Required | Type / values                                          |
 |--------------|----------|--------------------------------------------------------|
-| `linkage`    | **yes**  | `scriptureRef` \| `scriptureText` \| `lyric` \| `presentationTitle` \| `presentationSubtitle` \| `presentationBody` \| `presentationBodyRight` \| `songCredits` \| `strongsWord` \| `strongsPartOfSpeech` \| `strongsText` \| `strongsPage` \| `custom` |
+| `linkage`    | **yes**  | `scriptureRef` \| `scriptureText` \| `lyric` \| `presentationTitle` \| `presentationSubtitle` \| `presentationBody` \| `presentationBodyRight` \| `songCredits` \| `strongsWord` \| `strongsPartOfSpeech` \| `strongsText` \| `strongsPage` \| `overlayText` \| `overlayCaption` \| `custom` |
 | `text`       | when `custom` | string (the literal text to show)                 |
 | `autoResize` | no       | boolean — binary-search shrink-to-fit the box          |
 | `maxFontSize`| no       | integer `> 0` — cap when `autoResize` is true          |
@@ -222,7 +222,19 @@ shows a picture.
   one-page entry.
 - `scriptureRefRight` / `scriptureTextRight` → the right-hand passage of a split
   screen slide (§9, "Split screen"). A theme rarely binds these itself.
+- `overlayText` → in an `overlay` theme, the countdown or count up ("04:59",
+  "1:02:30"), the time of day ("10:45 AM"), or the message.
+- `overlayCaption` → the caption line the operator types under a countdown or
+  count up. Empty when there is none.
 - `custom` → the literal `data.text`.
+
+An `overlay` theme is the look of the countdown, count up, clock and message
+shown over the audience screen (its own kind since app schema v16). It keeps
+one design per mode, by layout id: `countdown`, `countUp`, `clock` and
+`message`. A mode whose design is missing uses the theme's default design.
+Anything without a node behind it shows the slide underneath, so a theme
+with no backdrop container draws only its text over the live slide. Set
+`tabularNumbers` on a timer's text so its digits keep their place as it ticks.
 
 A `strongs` theme is what the Strong's tab projects (its own kind since app
 schema v15). Its `scriptureRef` and `scriptureText` resolve to the word and the

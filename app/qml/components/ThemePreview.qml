@@ -92,7 +92,8 @@ Item {
             case "strongsText":         return mockStrongsText
             case "strongsPage":         return mockStrongsPage
             case "overlayText":         return mockOverlayText(layoutId)
-            case "overlayCaption":      return (layoutId === "clock" || layoutId === "message")
+            case "overlayCaption":      return layoutId === "countUp" ? "Sermon"
+                                             : (layoutId === "clock" || layoutId === "message")
                                                ? "" : mockOverlayCaption
             case "scriptureRefRight":  return mockScriptureRefRight
             case "scriptureTextRight": return mockScriptureTextRight

@@ -97,8 +97,9 @@ QtObject {
         }
         return ""
     }
+    // A countdown and a count up both carry a caption line.
     readonly property string captionText:
-        (mode === "countdown" && !showingMessage) ? caption : ""
+        ((mode === "countdown" || mode === "countup") && !showingMessage) ? caption : ""
 
     // ── Control ─────────────────────────────────────────────────────────
     function showMessage(msg) {
@@ -134,7 +135,8 @@ QtObject {
         if (countdownEndMode === "hide" && countdownDone) hide()
     }
 
-    function startCountup() {
+    function startCountup(captionText) {
+        caption = String(captionText || "")
         _countupBankedMs = 0
         _countupStartedAt = Date.now()
         countupRunning = true

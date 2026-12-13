@@ -410,6 +410,8 @@ style also takes:
   textAlign              "left", "center" or "right"
   verticalAlign          "start", "center" or "end"
   textTransform          "none", "uppercase", "lowercase", "capitalize"
+  tabularNumbers         true or false. Every digit the same width, so a
+                         ticking timer does not shift. Set it on time text.
   textShadowColor        hex, or "" for no shadow
   textShadowOffsetX      -50..50
   textShadowOffsetY      -50..50
