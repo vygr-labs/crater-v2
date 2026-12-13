@@ -228,6 +228,7 @@ Item {
                     font.weight:        visibleText.font.weight
                     font.italic:        visibleText.font.italic
                     font.letterSpacing: visibleText.font.letterSpacing
+                    font.features:      visibleText.font.features
                     wrapMode:           visibleText.wrapMode
                     width:              visibleText.width
                     lineHeight:         visibleText.lineHeight
@@ -437,6 +438,9 @@ Item {
                         font.weight:        textHost._style.fontWeight || Theme.font.weightMedium
                         font.italic:        !!textHost._style.fontItalic
                         font.letterSpacing: textHost._style.letterSpacing || 0
+                        // Even-width digits (style.tabularNumbers), so a
+                        // ticking countdown does not shift sideways.
+                        font.features:      textHost._style.tabularNumbers ? { "tnum": 1 } : ({})
                         lineHeight:         textHost._style.lineHeightMultiplier || 1.25
                         lineHeightMode:     Text.ProportionalHeight
 

@@ -1,0 +1,319 @@
+{
+  "name": "Top bar",
+  "kind": "overlay",
+  "tokens": {
+    "version": 3,
+    "canvas": {
+      "width": 1920,
+      "height": 1080
+    },
+    "layouts": [
+      {
+        "id": "countdown",
+        "name": "Countdown",
+        "default": true,
+        "nodes": [
+          {
+            "id": "band",
+            "kind": "container",
+            "style": {
+              "x": 0,
+              "y": 5,
+              "width": 100,
+              "height": 18,
+              "z": 0,
+              "opacity": 0.82,
+              "backgroundColor": "#0b0d12"
+            },
+            "data": {
+              "layerName": "Band"
+            }
+          },
+          {
+            "id": "accent",
+            "kind": "container",
+            "style": {
+              "x": 0,
+              "y": 22.5,
+              "width": 100,
+              "height": 0.5,
+              "z": 1,
+              "opacity": 1.0,
+              "backgroundColor": "#67e8f9"
+            },
+            "data": {
+              "layerName": "Accent"
+            }
+          },
+          {
+            "id": "caption",
+            "kind": "text",
+            "style": {
+              "x": 5,
+              "y": 8,
+              "width": 55,
+              "height": 12,
+              "z": 3,
+              "opacity": 1,
+              "color": "#e8ecf1",
+              "fontFamily": "Funnel Sans",
+              "fontPixelSize": 56,
+              "fontWeight": 500,
+              "lineHeightMultiplier": 1.15,
+              "textAlign": "left",
+              "verticalAlign": "center"
+            },
+            "data": {
+              "layerName": "Caption",
+              "linkage": "overlayCaption",
+              "autoResize": true,
+              "maxFontSize": 56
+            }
+          },
+          {
+            "id": "time",
+            "kind": "text",
+            "style": {
+              "x": 60,
+              "y": 7,
+              "width": 35,
+              "height": 14,
+              "z": 3,
+              "opacity": 1,
+              "color": "#ffffff",
+              "fontFamily": "Funnel Sans",
+              "fontPixelSize": 120,
+              "fontWeight": 700,
+              "lineHeightMultiplier": 1.15,
+              "textAlign": "right",
+              "verticalAlign": "center",
+              "tabularNumbers": true
+            },
+            "data": {
+              "layerName": "Time",
+              "linkage": "overlayText",
+              "autoResize": true,
+              "maxFontSize": 120
+            }
+          }
+        ]
+      },
+      {
+        "id": "countUp",
+        "name": "Count up",
+        "nodes": [
+          {
+            "id": "band",
+            "kind": "container",
+            "style": {
+              "x": 0,
+              "y": 5,
+              "width": 100,
+              "height": 18,
+              "z": 0,
+              "opacity": 0.82,
+              "backgroundColor": "#0b0d12"
+            },
+            "data": {
+              "layerName": "Band"
+            }
+          },
+          {
+            "id": "accent",
+            "kind": "container",
+            "style": {
+              "x": 0,
+              "y": 22.5,
+              "width": 100,
+              "height": 0.5,
+              "z": 1,
+              "opacity": 1.0,
+              "backgroundColor": "#67e8f9"
+            },
+            "data": {
+              "layerName": "Accent"
+            }
+          },
+          {
+            "id": "caption",
+            "kind": "text",
+            "style": {
+              "x": 5,
+              "y": 8,
+              "width": 55,
+              "height": 12,
+              "z": 3,
+              "opacity": 1,
+              "color": "#e8ecf1",
+              "fontFamily": "Funnel Sans",
+              "fontPixelSize": 56,
+              "fontWeight": 500,
+              "lineHeightMultiplier": 1.15,
+              "textAlign": "left",
+              "verticalAlign": "center"
+            },
+            "data": {
+              "layerName": "Caption",
+              "linkage": "overlayCaption",
+              "autoResize": true,
+              "maxFontSize": 56
+            }
+          },
+          {
+            "id": "time",
+            "kind": "text",
+            "style": {
+              "x": 60,
+              "y": 7,
+              "width": 35,
+              "height": 14,
+              "z": 3,
+              "opacity": 1,
+              "color": "#ffffff",
+              "fontFamily": "Funnel Sans",
+              "fontPixelSize": 120,
+              "fontWeight": 700,
+              "lineHeightMultiplier": 1.15,
+              "textAlign": "right",
+              "verticalAlign": "center",
+              "tabularNumbers": true
+            },
+            "data": {
+              "layerName": "Time",
+              "linkage": "overlayText",
+              "autoResize": true,
+              "maxFontSize": 120
+            }
+          }
+        ]
+      },
+      {
+        "id": "clock",
+        "name": "Clock",
+        "nodes": [
+          {
+            "id": "band",
+            "kind": "container",
+            "style": {
+              "x": 0,
+              "y": 5,
+              "width": 100,
+              "height": 18,
+              "z": 0,
+              "opacity": 0.82,
+              "backgroundColor": "#0b0d12"
+            },
+            "data": {
+              "layerName": "Band"
+            }
+          },
+          {
+            "id": "accent",
+            "kind": "container",
+            "style": {
+              "x": 0,
+              "y": 22.5,
+              "width": 100,
+              "height": 0.5,
+              "z": 1,
+              "opacity": 1.0,
+              "backgroundColor": "#67e8f9"
+            },
+            "data": {
+              "layerName": "Accent"
+            }
+          },
+          {
+            "id": "time",
+            "kind": "text",
+            "style": {
+              "x": 5,
+              "y": 7,
+              "width": 90,
+              "height": 14,
+              "z": 3,
+              "opacity": 1,
+              "color": "#ffffff",
+              "fontFamily": "Funnel Sans",
+              "fontPixelSize": 120,
+              "fontWeight": 700,
+              "lineHeightMultiplier": 1.15,
+              "textAlign": "center",
+              "verticalAlign": "center",
+              "tabularNumbers": true
+            },
+            "data": {
+              "layerName": "Time",
+              "linkage": "overlayText",
+              "autoResize": true,
+              "maxFontSize": 120
+            }
+          }
+        ]
+      },
+      {
+        "id": "message",
+        "name": "Message",
+        "nodes": [
+          {
+            "id": "band",
+            "kind": "container",
+            "style": {
+              "x": 0,
+              "y": 5,
+              "width": 100,
+              "height": 18,
+              "z": 0,
+              "opacity": 0.82,
+              "backgroundColor": "#0b0d12"
+            },
+            "data": {
+              "layerName": "Band"
+            }
+          },
+          {
+            "id": "accent",
+            "kind": "container",
+            "style": {
+              "x": 0,
+              "y": 22.5,
+              "width": 100,
+              "height": 0.5,
+              "z": 1,
+              "opacity": 1.0,
+              "backgroundColor": "#67e8f9"
+            },
+            "data": {
+              "layerName": "Accent"
+            }
+          },
+          {
+            "id": "message",
+            "kind": "text",
+            "style": {
+              "x": 5,
+              "y": 7,
+              "width": 90,
+              "height": 14,
+              "z": 3,
+              "opacity": 1,
+              "color": "#ffffff",
+              "fontFamily": "Funnel Sans",
+              "fontPixelSize": 64,
+              "fontWeight": 600,
+              "lineHeightMultiplier": 1.15,
+              "textAlign": "center",
+              "verticalAlign": "center"
+            },
+            "data": {
+              "layerName": "Message",
+              "linkage": "overlayText",
+              "autoResize": true,
+              "maxFontSize": 64
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

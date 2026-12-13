@@ -66,7 +66,7 @@ QString mapVerticalAlign(const QString& v1)
 
 // Returns the default text linkage for a theme kind. song -> lyric,
 // scripture -> scriptureText, presentation -> presentationBody,
-// strongs -> strongsText.
+// strongs -> strongsText, overlay -> overlayText.
 //
 // Presentation used to default to `custom` (a literal string baked into
 // the theme) because there was no presentation CONTENT for a linkage to
@@ -79,6 +79,7 @@ QString defaultLinkageFor(const QString& kind)
     if (kind == QLatin1String("scripture")) return QStringLiteral("scriptureText");
     if (kind == QLatin1String("presentation")) return QStringLiteral("presentationBody");
     if (kind == QLatin1String("strongs"))   return QStringLiteral("strongsText");
+    if (kind == QLatin1String("overlay"))   return QStringLiteral("overlayText");
     return QStringLiteral("custom");
 }
 
@@ -145,6 +146,7 @@ QVariantMap buildV2FromV1(const QString& kind, const QVariantMap& v1)
                             : (kind == QLatin1String("scripture"))    ? QStringLiteral("Verse")
                             : (kind == QLatin1String("presentation")) ? QStringLiteral("Body")
                             : (kind == QLatin1String("strongs"))      ? QStringLiteral("Definition")
+                            : (kind == QLatin1String("overlay"))      ? QStringLiteral("Countdown")
                                                                       : QStringLiteral("Text");
     textData["linkage"]     = defaultLinkageFor(kind);
     textData["autoResize"]  = true;
@@ -326,6 +328,10 @@ void validateTextNode(const QVariantMap& n, int idx, QStringList& errs)
     // is in the entry ("1 / 3", empty for a one-page entry). Cross-kind like
     // the rest.
     //
+    // overlayText / overlayCaption bind the audience overlay (Timers &
+    // messages themes): the countdown, count up, clock or message, and the
+    // caption under a countdown or count up.
+    //
     // scriptureRefRight / scriptureTextRight are the right-hand passage of
     // a split screen slide (ThemeTokens.h, kLayoutSplit). A theme rarely
     // names them itself: the split design derived from its one-passage
@@ -337,11 +343,13 @@ void validateTextNode(const QVariantMap& n, int idx, QStringList& errs)
                                          "songCredits",
                                          "strongsWord", "strongsPartOfSpeech",
                                          "strongsPage", "strongsText",
+                                         "overlayText", "overlayCaption",
                                          "custom" };
     if (!data.contains("linkage") || !linkages.contains(data.value("linkage").toString()))
         errs << QStringLiteral("nodes[%1].data.linkage must be scriptureRef|scriptureText|lyric|"
                                "presentationTitle|presentationBody|presentationSubtitle|"
-                               "presentationBodyRight|songCredits|custom").arg(idx);
+                               "presentationBodyRight|songCredits|strongs*|overlayText|"
+                               "overlayCaption|custom").arg(idx);
 
     // Recolours scripture verse numbers in this box (NodeRenderer). DSL
     // colours take #rgb or #rrggbb only, so alpha is refused here rather
@@ -1025,9 +1033,9 @@ bool ThemeService::hasLayout(QVariantMap tokens, QString layoutId)
     return tokens::hasLayout(tokens, layoutId);
 }
 
-QStringList ThemeService::standardLayoutIds()
+QStringList ThemeService::standardLayoutIds(QString kind)
 {
-    return tokens::standardLayoutIds();
+    return tokens::standardLayoutIds(kind);
 }
 
 QString ThemeService::defaultLayoutName(QString layoutId)
@@ -1736,7 +1744,7 @@ ThemeImportReport ThemeService::importThemeFile(QString filePath)
         m_lastImportError = report.errorMessage;
         return report;
     }
-    static const QSet<QString> validKinds{ "song", "scripture", "presentation", "strongs" };
+    static const QSet<QString> validKinds{ "song", "scripture", "presentation", "strongs", "overlay" };
     const QString kind = manifest.value(QStringLiteral("themeKind")).toString();
     if (!validKinds.contains(kind)) {
         report.errorMessage = QStringLiteral("Unknown themeKind '%1'").arg(kind);
@@ -2159,8 +2167,9 @@ qint64 ThemeService::importThemeJsonFile(QString filePath)
     if (kind != QLatin1String("song")
         && kind != QLatin1String("scripture")
         && kind != QLatin1String("presentation")
-        && kind != QLatin1String("strongs")) {
-        m_lastImportError = QStringLiteral("\"kind\" must be song, scripture, presentation or strongs");
+        && kind != QLatin1String("strongs")
+        && kind != QLatin1String("overlay")) {
+        m_lastImportError = QStringLiteral("\"kind\" must be song, scripture, presentation, strongs or overlay");
         return 0;
     }
 

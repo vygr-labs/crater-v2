@@ -186,6 +186,7 @@ qt_add_qml_module(crater
         qml/components/LayoutStrip.qml
         qml/components/LogoView.qml
         qml/components/LiveOverlayLayer.qml
+        qml/components/OverlayBackdrop.qml
         qml/components/LyricSectionEditor.qml
         qml/components/LyricsToolbar.qml
         qml/components/RawLyricsEditor.qml

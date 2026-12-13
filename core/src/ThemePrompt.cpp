@@ -37,6 +37,15 @@ QString kindIntro(const QString& kind)
             "entry (original word, definition, usage). A long entry runs over\n"
             "several pages, and a page runs from a few words to a paragraph.\n");
     }
+    if (kind == QLatin1String("overlay")) {
+        return QStringLiteral(
+            "This is a TIMERS & MESSAGES theme. It is drawn OVER whatever is on\n"
+            "the audience screen (a song, a verse, a video, the logo) to show a\n"
+            "countdown, a count up, the time of day or a short message, e.g. a\n"
+            "pre-service countdown or \"Please silence your phones\". Anything\n"
+            "the design does not cover must stay transparent, so the content\n"
+            "underneath shows through, unless the design means to cover it.\n");
+    }
     return QStringLiteral(
         "This is a PRESENTATION theme. It renders sermon-notes slides: a\n"
         "heading, body lines, sometimes a subtitle, a second column or a\n"
@@ -74,6 +83,15 @@ QString linkageTable(const QString& kind)
             "  \"strongsPartOfSpeech\" e.g. \"Noun, feminine\". Can be empty.\n"
             "  \"custom\"              literal text you supply in data.text.\n");
     }
+    if (kind == QLatin1String("overlay")) {
+        return QStringLiteral(
+            "  \"overlayText\"    the countdown or count up (\"04:59\", \"1:02:30\"),\n"
+            "                   the time of day (\"10:30 AM\"), or the message.\n"
+            "                   This is the main content.\n"
+            "  \"overlayCaption\" the line under a countdown or count up, e.g.\n"
+            "                   \"Service starts in\". Can be empty.\n"
+            "  \"custom\"         literal text you supply in data.text.\n");
+    }
     return QStringLiteral(
         "  \"presentationTitle\"     the slide heading.\n"
         "  \"presentationSubtitle\"  the slide subtitle, e.g. a title slide's\n"
@@ -101,6 +119,16 @@ QString sampleContent(const QString& kind)
             "A stanza is normally two to four lines. Four-line stanzas are the\n"
             "case that hurts, so make sure the lyric box is tall enough that\n"
             "four lines still read large.\n");
+    }
+    if (kind == QLatin1String("overlay")) {
+        return QStringLiteral(
+            "Design against this sample content:\n"
+            "  countdown : \"04:59\" with caption \"Service starts in\"\n"
+            "  clock     : \"10:30 AM\"\n"
+            "  message   : \"Please silence your phones\"\n"
+            "\n"
+            "Digits must not shift as they tick, and an hour can appear\n"
+            "(\"1:02:30\"), so the time box must take the longer string.\n");
     }
     if (kind == QLatin1String("strongs")) {
         return QStringLiteral(
@@ -144,6 +172,21 @@ QString sampleContent(const QString& kind)
 // designs nothing in the app can ever reach.
 QString layoutsSection(const QString& kind)
 {
+    if (kind == QLatin1String("overlay")) {
+        return QStringLiteral(
+            "## Designs\n"
+            "\n"
+            "Author one design per thing the overlay shows, with these ids:\n"
+            "\n"
+            "  \"countdown\"  a countdown and its caption (make this the default)\n"
+            "  \"countUp\"    a count up and its caption\n"
+            "  \"clock\"      the time of day\n"
+            "  \"message\"    a free-text message, a few words to two lines\n"
+            "\n"
+            "Exactly one layout sets \"default\": true: the countdown. A design\n"
+            "that is missing falls back to it, with overlayText carrying the\n"
+            "clock or the message instead. The designs must read as one family.\n");
+    }
     if (kind != QLatin1String("presentation")) {
         return QStringLiteral(
             "## Designs\n"
@@ -214,7 +257,8 @@ QString designPrompt(const QString&     kind,
 {
     const QString safeKind =
         (kind == QLatin1String("song") || kind == QLatin1String("scripture")
-         || kind == QLatin1String("presentation") || kind == QLatin1String("strongs"))
+         || kind == QLatin1String("presentation") || kind == QLatin1String("strongs")
+         || kind == QLatin1String("overlay"))
             ? kind
             : QStringLiteral("presentation");
 
@@ -366,6 +410,8 @@ style also takes:
   textAlign              "left", "center" or "right"
   verticalAlign          "start", "center" or "end"
   textTransform          "none", "uppercase", "lowercase", "capitalize"
+  tabularNumbers         true or false. Every digit the same width, so a
+                         ticking timer does not shift. Set it on time text.
   textShadowColor        hex, or "" for no shadow
   textShadowOffsetX      -50..50
   textShadowOffsetY      -50..50

@@ -59,6 +59,18 @@ Item {
     readonly property string mockStrongsText: "Definition: love, goodwill\nUsage: love, benevolence, good will; plural: love-feasts."
     readonly property string mockStrongsPage: "1 / 2"
     readonly property bool _strongsKind: !!theme && theme.kind === "strongs"
+    // Timers & messages: what each design shows, so a tile of the countdown
+    // design reads as a countdown and the message design as a message.
+    readonly property bool _overlayKind: !!theme && theme.kind === "overlay"
+    function mockOverlayText(id) {
+        switch (id) {
+            case "countUp": return "12:34"
+            case "clock":   return "10:30"
+            case "message": return "Please silence your phones"
+            default:        return "04:59"
+        }
+    }
+    readonly property string mockOverlayCaption: "Service starts in"
     // The right-hand passage of a split screen slide.
     readonly property string mockScriptureRefRight:  "Romans 5:8 (KJV)"
     readonly property string mockScriptureTextRight: "But God commendeth his love toward us, in that, while we were yet sinners, Christ died for us."
@@ -79,6 +91,10 @@ Item {
             case "strongsPartOfSpeech": return mockStrongsPartOfSpeech
             case "strongsText":         return mockStrongsText
             case "strongsPage":         return mockStrongsPage
+            case "overlayText":         return mockOverlayText(layoutId)
+            case "overlayCaption":      return layoutId === "countUp" ? "Sermon"
+                                             : (layoutId === "clock" || layoutId === "message")
+                                               ? "" : mockOverlayCaption
             case "scriptureRefRight":  return mockScriptureRefRight
             case "scriptureTextRight": return mockScriptureTextRight
             case "custom":            return data.text || ""
@@ -102,6 +118,12 @@ Item {
         width:  root._canvas.width  * _scale
         height: root._canvas.height * _scale
         clip: true
+
+        // An overlay theme is drawn over content; show some.
+        OverlayBackdrop {
+            anchors.fill: parent
+            visible: root._overlayKind
+        }
 
         Item {
             id: stage

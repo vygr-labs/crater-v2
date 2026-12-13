@@ -2332,17 +2332,23 @@ QtObject {
     property string workspaceMode: ""           // "" | "themeEditor"
     property int    editorThemeId: -1           // -1 = new theme
     property string editorThemeKind: "song"     // used when creating a new theme
+    // Opened from somewhere that shows the theme it is editing (the Messages
+    // dialog's Look): a theme the editor creates, new or as a copy of a
+    // built-in, takes over from the one that was on screen.
+    property bool   editorUseOnScreen: false
 
-    function openThemeEditor(themeId, themeKind) {
-        editorThemeId   = themeId !== undefined ? themeId : -1
-        editorThemeKind = themeKind || "song"
-        workspaceMode   = "themeEditor"
+    function openThemeEditor(themeId, themeKind, useOnScreen) {
+        editorThemeId     = themeId !== undefined ? themeId : -1
+        editorThemeKind   = themeKind || "song"
+        editorUseOnScreen = useOnScreen === true
+        workspaceMode     = "themeEditor"
     }
 
     function closeThemeEditor() {
-        workspaceMode   = ""
-        editorThemeId   = -1
-        editorThemeKind = "song"
+        workspaceMode     = ""
+        editorThemeId     = -1
+        editorThemeKind   = "song"
+        editorUseOnScreen = false
     }
 
     // ─── Color picker history ───────────────────────────────────────────

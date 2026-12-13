@@ -44,7 +44,9 @@ Rectangle {
     function _refreshPreview() {
         if (!_wt) return
         previewDebounce.stop()
-        _previewTheme = ({ tokens: _wt.toTokens() })
+        // The kind too, so a Timers & messages design previews over a
+        // stand-in slide with its own sample text.
+        _previewTheme = ({ tokens: _wt.toTokens(), kind: workspace.themeKind })
     }
 
     Timer {
@@ -119,10 +121,14 @@ Rectangle {
         const last = wt.layouts.length <= 1
         const name = l.name || layoutId
 
+        // A timers & messages theme shows only its four named designs, so a
+        // copy (which gets a custom id) would never reach the screen.
+        const canDuplicate = ws.themeKind !== "overlay"
         AppState.openContextMenuAt(originItem, mouseX, mouseY, [
             { label: qsTr("Rename…"), iconName: "edit",
               action: function() { root._promptRename(layoutId, name) } },
             { label: qsTr("Duplicate"), iconName: "copy",
+              visible: canDuplicate,
               action: function() {
                   const id = wt.duplicateLayout(layoutId)
                   if (id) { wt.setCurrentLayout(id); ws.saveToHistory() }
@@ -147,13 +153,13 @@ Rectangle {
             { label: qsTr("Delete design"), iconName: "trash", destructive: true,
               enabled: !last,
               action: function() { wt.removeLayout(layoutId); ws.saveToHistory() } }
-        ], { menuWidth: 200 })
+        ].filter(function(it) { return it.visible !== false }), { menuWidth: 200 })
     }
 
     function _openAddMenu(originItem) {
         const wt    = _wt
         const items = []
-        const unused = wt.unusedStandardLayoutIds()
+        const unused = wt.unusedStandardLayoutIds(root.workspace.themeKind)
         for (let i = 0; i < unused.length; i++) {
             const id = unused[i]
             items.push({
@@ -167,11 +173,15 @@ Rectangle {
         // "section" still reads as a section divider under someone else's
         // theme, while a custom id falls back to the default design. Nudging
         // toward the shared vocabulary costs the author nothing.
-        if (items.length > 0) items.push({ separator: true })
-        items.push({
-            label: qsTr("Custom design…"), iconName: "edit",
-            action: function() { root._promptCustom() }
-        })
+        // Not for Timers & messages: the overlay only ever shows its four
+        // designs, so a custom one could be built but never seen.
+        if (root.workspace.themeKind !== "overlay") {
+            if (items.length > 0) items.push({ separator: true })
+            items.push({
+                label: qsTr("Custom design…"), iconName: "edit",
+                action: function() { root._promptCustom() }
+            })
+        }
         AppState.openContextMenuAt(originItem, 0, originItem.height + 4, items,
                                    { menuWidth: 200, dx: -160 })
     }

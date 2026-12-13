@@ -86,6 +86,9 @@ private:
     {
         crater::db::Connection conn(crater::db::DbPaths::appDbPath());
         conn.exec(u"UPDATE themes SET created_at = created_at - 86400000");
+        // A database from before V016 holds no overlay themes; V015 (re-run
+        // below) rebuilds the table with a kind CHECK that refuses them.
+        conn.exec(u"DELETE FROM themes WHERE kind = 'overlay'");
         conn.setUserVersion(version);
     }
 
@@ -200,14 +203,16 @@ private slots:
             auto del = conn.prepare(u"DELETE FROM themes WHERE id = ?");
             del.bind(1, deleted);
             del.step();
-            auto q = conn.prepare(u"SELECT id, name FROM themes ORDER BY id");
+            // V016's overlay themes are seeded after every id this
+            // compares, and ageTo() takes them away (a v14 database has none).
+            auto q = conn.prepare(u"SELECT id, name FROM themes WHERE kind <> 'overlay' ORDER BY id");
             while (q.step()) before.append({ q.columnInt64(0), q.columnText(1) });
         }
         ageTo(14);
         crater::runAllMigrations();
         {
             crater::db::Connection conn(crater::db::DbPaths::appDbPath());
-            auto q = conn.prepare(u"SELECT id, name FROM themes WHERE id <= ? ORDER BY id");
+            auto q = conn.prepare(u"SELECT id, name FROM themes WHERE id <= ? AND kind <> 'overlay' ORDER BY id");
             q.bind(1, before.last().first);
             QList<QPair<qint64, QString>> after;
             while (q.step()) after.append({ q.columnInt64(0), q.columnText(1) });

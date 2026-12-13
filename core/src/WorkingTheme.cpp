@@ -150,6 +150,14 @@ QList<SlotSpec> skeletonFor(const QString& layoutId)
 {
     using namespace crater::tokens;
 
+    // Timers & messages designs add nothing: their overlayText and
+    // overlayCaption nodes are not slide content, so they come across from
+    // the default design with the rest of its look.
+    if (layoutId == QLatin1String(kLayoutCountdown) || layoutId == QLatin1String(kLayoutCountUp)
+        || layoutId == QLatin1String(kLayoutClock) || layoutId == QLatin1String(kLayoutMessage)) {
+        return {};
+    }
+
     if (layoutId == QLatin1String(kLayoutTitle)) {
         return {
             { "presentationTitle",    10, 33, 80, 20, 96, 700, "center", "center", 10 },
@@ -543,10 +551,10 @@ bool WorkingTheme::hasLayout(QString layoutId) const
     return indexOfLayout(layoutId) >= 0;
 }
 
-QStringList WorkingTheme::unusedStandardLayoutIds() const
+QStringList WorkingTheme::unusedStandardLayoutIds(QString kind) const
 {
     QStringList out;
-    for (const QString& id : crater::tokens::standardLayoutIds()) {
+    for (const QString& id : crater::tokens::standardLayoutIds(kind)) {
         if (indexOfLayout(id) < 0) out << id;
     }
     return out;

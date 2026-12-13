@@ -70,10 +70,19 @@ inline constexpr auto kLayoutBlank     = "blank";       // background only
 // theme can show a split without anyone redesigning it.
 inline constexpr auto kLayoutSplit     = "split";
 
+// Timers & messages (overlay) themes: one design per thing the overlay
+// shows. A theme without one of them falls back to its default design,
+// whose overlayText node then carries the clock or the message instead.
+inline constexpr auto kLayoutCountdown = "countdown";   // a countdown and its caption
+inline constexpr auto kLayoutCountUp   = "countUp";     // a count up and its caption
+inline constexpr auto kLayoutClock     = "clock";       // the time of day
+inline constexpr auto kLayoutMessage   = "message";     // a free-text message
+
 // The standard ids in the order a picker should offer them. Ordering is
 // deliberate and matches the order a deck is usually built: title first,
-// then dividers and content, with blank last.
-QStringList standardLayoutIds();
+// then dividers and content, with blank last. For kind "overlay", the
+// overlay's four designs instead.
+QStringList standardLayoutIds(const QString& kind = {});
 
 // Human-readable default name for a standard id ("section" -> "Section
 // divider"). Returns the id itself for a custom one, so a picker never

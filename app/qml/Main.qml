@@ -656,6 +656,7 @@ ApplicationWindow {
             ThemeEditorWorkspace {
                 themeId:   AppState.editorThemeId
                 themeKind: AppState.editorThemeKind
+                useOnScreen: AppState.editorUseOnScreen
             }
         }
     }

@@ -59,13 +59,10 @@ QtObject {
     property real _countupBankedMs: 0
     property real _countupStartedAt: 0
 
-    // ── Look (saved) ────────────────────────────────────────────────────
-    // position: "top" | "center" | "bottom"
-    // background: "none" floats the text over the live content, "dim"
-    // darkens the whole screen behind it, "solid" covers it completely.
+    // ── Clock format (saved) ────────────────────────────────────────────
+    // How the overlay looks is a Timers & messages theme, resolved per
+    // output by LiveOverlayLayer.
     readonly property var    _style: SettingsService.overlayStyle
-    readonly property string position: _style.position || "center"
-    readonly property string background: _style.background || "solid"
     readonly property bool   clock24h: _style.clock24h === true
     readonly property bool   clockShowSeconds: _style.clockShowSeconds === true
 
@@ -100,8 +97,9 @@ QtObject {
         }
         return ""
     }
+    // A countdown and a count up both carry a caption line.
     readonly property string captionText:
-        (mode === "countdown" && !showingMessage) ? caption : ""
+        ((mode === "countdown" || mode === "countup") && !showingMessage) ? caption : ""
 
     // ── Control ─────────────────────────────────────────────────────────
     function showMessage(msg) {
@@ -137,7 +135,8 @@ QtObject {
         if (countdownEndMode === "hide" && countdownDone) hide()
     }
 
-    function startCountup() {
+    function startCountup(captionText) {
+        caption = String(captionText || "")
         _countupBankedMs = 0
         _countupStartedAt = Date.now()
         countupRunning = true

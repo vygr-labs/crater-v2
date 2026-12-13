@@ -54,7 +54,9 @@ Rectangle {
             Text {
                 id: kindLabel
                 anchors.centerIn: parent
-                text: (workspace.themeKind || "").toUpperCase()
+                text: workspace.themeKind === "overlay"
+                      ? qsTr("TIMERS & MESSAGES")
+                      : (workspace.themeKind || "").toUpperCase()
                 color: Theme.color.brand
                 font.family: Theme.font.family
                 font.pixelSize: Theme.font.microSize

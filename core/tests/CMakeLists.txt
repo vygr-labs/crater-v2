@@ -125,6 +125,25 @@ target_include_directories(test_strongs_themes PRIVATE
 )
 
 add_test(NAME strongs_themes COMMAND test_strongs_themes)
+
+# Timers & messages themes: V016's 'overlay' kind, its five built-ins and
+# the countdown / count up / clock / message designs.
+qt_add_executable(test_overlay_themes
+    test_overlay_themes.cpp
+)
+
+target_link_libraries(test_overlay_themes PRIVATE
+    Qt6::Core
+    Qt6::Gui
+    Qt6::Test
+    crater-core
+)
+
+target_include_directories(test_overlay_themes PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../src
+)
+
+add_test(NAME overlay_themes COMMAND test_overlay_themes)
 # -- Version ordering -- docs/auto-update.md ----------------------------
 # Pure string comparison behind the updater's "is this an upgrade?"
 # decision. No network, no database, no Gui: crater::compareVersions is
