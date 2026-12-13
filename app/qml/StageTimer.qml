@@ -69,6 +69,14 @@ QtObject {
     property string setAs: ""
     property int untilHour: 12
     property int untilMinute: 0
+    // The moment an "until" countdown counts to.
+    property real untilTargetMs: 0
+
+    // Restart has nothing sensible to do for a time of day that has passed:
+    // counting to it again would mean tomorrow. The operator sets a new time.
+    readonly property bool canRestart:
+        mode === "elapsed"
+        || (mode === "countdown" && (setAs !== "until" || untilTargetMs > now))
 
     function startElapsed() {
         _begin("elapsed", 0)
@@ -93,16 +101,21 @@ QtObject {
     // starting again behave like any other.
     function startCountdownUntil(hour, minute) {
         const now = Date.now()
-        _begin("countdown", Math.max(1000, LiveMessages.untilTarget(hour, minute, now) - now))
+        const target = LiveMessages.untilTarget(hour, minute, now)
+        _begin("countdown", Math.max(1000, target - now))
         setAs = "until"
+        untilTargetMs = target
         untilHour = hour
         untilMinute = minute
     }
 
     // Starts again from the length it was given; a countdown to a time of
-    // day counts down to that time again, not for its first length.
+    // day counts down to that time again, not for its first length, and
+    // only while that time is still ahead (see canRestart).
     function restart() {
-        if (mode === "countdown" && setAs === "until") startCountdownUntil(untilHour, untilMinute)
+        if (mode === "countdown" && setAs === "until") {
+            if (untilTargetMs > Date.now()) startCountdownUntil(untilHour, untilMinute)
+        }
         else if (mode === "countdown") _begin("countdown", durationMs)
         else if (mode === "elapsed") startElapsed()
     }

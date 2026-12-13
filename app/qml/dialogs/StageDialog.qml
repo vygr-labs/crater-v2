@@ -22,8 +22,9 @@ ModalShell {
     title: qsTr("Stage display")
 
     // "countdown" | "until" | "elapsed": which kind of timer Start begins.
-    // Opens on the running timer, as it was set.
-    property string timerKind: StageTimer.setAs !== "" ? StageTimer.setAs : "countdown"
+    // Opens on the running timer, as it was set; set once, not bound, so
+    // stopping the timer leaves the panel where it is.
+    property string timerKind: "countdown"
 
     readonly property int _seconds: minField.value * 60 + secField.value
     readonly property bool _canStart: timerKind !== "countdown" || _seconds > 0
@@ -47,6 +48,7 @@ ModalShell {
     }
 
     Component.onCompleted: {
+        if (StageTimer.setAs !== "") timerKind = StageTimer.setAs
         if (StageMessage.shown) msgField.text = StageMessage.text
         // The fields show the running timer, not their defaults.
         if (StageTimer.setAs === "countdown") {
@@ -238,6 +240,7 @@ ModalShell {
                         visible: StageTimer.active
                         iconName: "rotate-ccw"
                         text: qsTr("Restart")
+                        enabled: StageTimer.canRestart
                         onClicked: StageTimer.restart()
                     }
                     GhostButton {
