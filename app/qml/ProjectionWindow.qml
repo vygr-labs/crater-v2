@@ -261,16 +261,60 @@ Window {
     height: _offscreen ? 1080
           : _windowed  ? _previewHeight
           : (_targetScreen ? _targetScreen.height : 1080)
-    x: _offscreen ? -32000
+    x: _offscreen ? _parkPos
      : !_windowed ? (_targetScreen ? _targetScreen.virtualX : 0)
      : (_targetScreen
          ? _targetScreen.virtualX + _targetScreen.width  - width  - 24
          : 100)
-    y: _offscreen ? -32000
+    y: _offscreen ? _parkPos
      : !_windowed ? (_targetScreen ? _targetScreen.virtualY : 0)
      : (_targetScreen
          ? _targetScreen.virtualY + _targetScreen.height - height - 24
          : 100)
+
+    // Where the window waits, off every screen, while it renders for NDI.
+    readonly property int _parkPos: -32000
+
+    // A parked window has to STAY parked. macOS moves a window that is
+    // entirely off screen back onto one when the displays change: a monitor
+    // waking from sleep, a cable reseated, a resolution change. The parked
+    // window is a frameless tool window (floating level on macOS) the size
+    // of the screen, so brought back it covers the whole display above every
+    // app, and it takes no focus, so Escape cannot reach it. On a one-screen
+    // church laptop sending NDI, that is the operator's console gone.
+    //
+    // The x/y bindings above do not notice: the platform moved the window,
+    // nothing they depend on changed. So any move or display change while
+    // parked puts it back, through setX/setY (QWindow slots), which leave
+    // the bindings in place. A few tries, in case a display is still
+    // settling; past that it is logged rather than fought forever.
+    onXChanged: if (_offscreen && x !== _parkPos) _repark.restart()
+    onYChanged: if (_offscreen && y !== _parkPos) _repark.restart()
+    Connections {
+        target: OutputService
+        function onScreensChanged() { if (projectionWindow._offscreen) _repark.restart() }
+    }
+    Timer {
+        id: _repark
+        interval: 250
+        property int tries: 0
+        onTriggered: {
+            const w = projectionWindow
+            if (!w._offscreen || (w.x === w._parkPos && w.y === w._parkPos)) {
+                tries = 0
+                return
+            }
+            if (tries >= 8) {
+                console.warn("ProjectionWindow: the system keeps moving the parked window on screen")
+                tries = 0
+                return
+            }
+            tries++
+            w.setX(w._parkPos)
+            w.setY(w._parkPos)
+            restart()
+        }
+    }
 
     // Background color = first container's color, falling back to black.
     // Painted BEFORE the canvas stage so anything outside the letterbox
