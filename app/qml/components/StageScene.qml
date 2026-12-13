@@ -105,6 +105,13 @@ Item {
         const words = String(page.content || "") + String(page.title || "")
                     + String(page.subtitle || "") + String(page.bodyRight || "")
         if (words.trim().length > 0) return null
+        // Only when the audience really shows it: the slide's design (or the
+        // theme's default, when the deck runs under another theme) must have
+        // a picture slot. Otherwise the stage would play a video nobody in
+        // the room can see, and be its only decoder.
+        const theme = AppState.resolveItemTheme(_item, "primary")
+        const slots = ThemeService.layoutSlots((theme && theme.tokens) || ({}), page.layout || "")
+        if (!slots || slots.image !== true) return null
         const m = MediaService.byId(page.mediaId)
         return (m && m.path && (m.type === "image" || m.type === "video")) ? m : null
     }
@@ -115,6 +122,8 @@ Item {
         const m = _pictureSlide(_next)
         if (!m) return ""
         if (m.type === "image") return "file:///" + m.path
+        // Read readyCounter so a thumbnail made after this ran still shows.
+        const _ = VideoThumbnailer.readyCounter
         const t = VideoThumbnailer.thumbnailPathFor(Number(_next.mediaId))
         return t ? "file:///" + t : ""
     }
@@ -128,6 +137,22 @@ Item {
     // always loops. Passed to the shared player so the stage never changes it.
     readonly property bool _mediaLoop: _slideMedia ? true
         : !(_item && _item.loopVideo === false)
+
+    // A live video's timing, for the header and the progress line. Read off
+    // the shared player through stageTransport (in the media panel).
+    readonly property bool _videoOn: _hasLive && _mediaKind === "video" && _mediaPath.length > 0
+                                     && stageTransport.available && stageTransport.duration > 0
+    readonly property real _vLeftMs: Math.max(0, stageTransport.duration - stageTransport.position)
+    readonly property bool _vPaused: !stageTransport.playing && !stageTransport.atEnd
+    readonly property bool _vEnded: stageTransport.atEnd && !stageTransport.loop
+    // The last ten seconds of a clip that ends: time to stand up.
+    readonly property bool _vEnding: stageTransport.playing && !stageTransport.loop && _vLeftMs <= 10000
+    readonly property color _vTone: _vEnded ? _dim : (_vPaused || _vEnding) ? _notesFg : _accent
+    // The room hears nothing: a slide background never plays sound, the item
+    // is muted, or the audience window is closed (sound follows it).
+    readonly property bool _vNoSound: _slideMedia !== null
+                                      || !!(_item && _item.muted === true)
+                                      || !OutputService.projectionOpen
 
     // Auto-advance (Settings > Song > Auto-advance) stepping the live item:
     // how long until the next page. _now ticks only while it runs.
@@ -217,29 +242,6 @@ Item {
     }
 
     // A small outlined tag under a playing video: PLAYING, LOOPS, NO SOUND.
-    // Sizes come in as properties: an inline component cannot see `stage`.
-    component Badge: Rectangle {
-        property alias label: badgeText.text
-        property color tone: "#8b93a3"
-        property real pad: 12
-        property int textSize: 11
-        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-        width: badgeText.implicitWidth + pad * 0.8
-        height: badgeText.implicitHeight + Math.round(pad * 0.3)
-        color: "transparent"
-        border.color: tone
-        border.width: Math.max(1, Math.round(pad * 0.08))
-        Text {
-            id: badgeText
-            anchors.centerIn: parent
-            color: parent.tone
-            font.family: Theme.font.family
-            font.pixelSize: parent.textSize
-            font.weight: Theme.font.weightBold
-            font.letterSpacing: 1
-        }
-    }
-
     // No anchors on the root: a Loader already sizes its item, and a component
     // that anchors to its own parent cannot be embedded anywhere that wants to
     // place it (a future stage-preview tile in the console, for instance).
@@ -260,7 +262,8 @@ Item {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, parent.width - audience.width - status.width - counter.width
-                                  - advance.width - timer.width - clock.width - stage._pad * 6)
+                                  - videoTime.width - advance.width - timer.width - clock.width
+                                  - stage._pad * 7)
             text: stage._curSection.length > 0
                   ? stage._itemTitle + "  ·  " + stage._curSection
                   : stage._itemTitle
@@ -338,7 +341,7 @@ Item {
 
         Text {
             id: counter
-            anchors.right: advance.left
+            anchors.right: videoTime.left
             anchors.rightMargin: stage._pad
             anchors.verticalCenter: parent.verticalCenter
             visible: stage._pageCount > 1
@@ -347,6 +350,64 @@ Item {
             color: stage._dim
             font.family: Theme.font.family
             font.pixelSize: stage._chromeSize
+        }
+
+        // A live video: "VIDEO 1:31 · ends 19:29". Up here, not over the
+        // picture, so the video keeps the whole body. Amber when paused and
+        // for its last ten seconds, grey once it has ended.
+        Row {
+            id: videoTime
+            anchors.right: advance.left
+            anchors.rightMargin: stage._pad
+            anchors.verticalCenter: parent.verticalCenter
+            visible: stage._videoOn
+            width: visible ? implicitWidth : 0
+            spacing: Math.round(stage._pad * 0.4)
+
+            Text {
+                anchors.baseline: videoValue.baseline
+                text: stage._vEnded ? qsTr("VIDEO ENDED")
+                    : stage._vPaused ? qsTr("VIDEO PAUSED")
+                    : qsTr("VIDEO LEFT")
+                color: stage._vTone
+                font.family: Theme.font.family
+                font.pixelSize: Math.round(stage._chromeSize * 0.7)
+                font.weight: Theme.font.weightBold
+                font.letterSpacing: 1
+            }
+            Text {
+                id: videoValue
+                visible: !stage._vEnded
+                text: StageTimer._format(Math.ceil(stage._vLeftMs / 1000))
+                color: stage._vTone
+                font.family: Theme.font.family
+                font.pixelSize: stage._chromeSize
+                font.weight: Theme.font.weightBold
+                font.features: { "tnum": 1 }
+            }
+            Text {
+                anchors.baseline: videoValue.baseline
+                // Hidden while paused: the end time would only drift.
+                visible: !stage._vEnded && (stageTransport.loop || stageTransport.playing)
+                text: stageTransport.loop ? qsTr("LOOPS")
+                    : qsTr("ENDS %1").arg(Qt.formatDateTime(
+                          new Date(Date.now() + stage._vLeftMs), stage._clockPattern))
+                color: stage._dim
+                font.family: Theme.font.family
+                font.pixelSize: Math.round(stage._chromeSize * 0.7)
+                font.weight: Theme.font.weightBold
+                font.letterSpacing: 1
+            }
+            Text {
+                anchors.baseline: videoValue.baseline
+                visible: stage._vNoSound
+                text: qsTr("NO SOUND")
+                color: stage._dim
+                font.family: Theme.font.family
+                font.pixelSize: Math.round(stage._chromeSize * 0.7)
+                font.weight: Theme.font.weightBold
+                font.letterSpacing: 1
+            }
         }
 
         // Auto-advance about to move on: "NEXT IN 0:07", so a speaker reading
@@ -473,6 +534,25 @@ Item {
         // state shows across the whole width, not only in the tag.
         height: stage._blanked ? Math.max(2, Math.round(stage._pad / 5)) : 1
         color: stage._blanked ? stage._notesFg : stage._rule
+    }
+
+    // How far through the live video, as a thin line in the gap under the
+    // header: no room taken from the picture.
+    Rectangle {
+        id: videoProgress
+        anchors { top: headerRule.bottom; left: parent.left; right: parent.right }
+        anchors.topMargin: Math.round(stage._pad * 0.25)
+        anchors.leftMargin: stage._pad
+        anchors.rightMargin: stage._pad
+        visible: stage._videoOn
+        height: Math.max(3, Math.round(stage._pad * 0.18))
+        color: stage._rule
+        Rectangle {
+            height: parent.height
+            width: parent.width * Math.min(1, stageTransport.position
+                                              / Math.max(1, stageTransport.duration))
+            color: stage._vTone
+        }
     }
 
     // ── Message from the operator ───────────────────────────────────────
@@ -809,111 +889,15 @@ Item {
 
         MediaMonitor {
             id: stageMedia
-            anchors { top: parent.top; left: parent.left; right: parent.right }
-            anchors.bottom: videoInfo.visible ? videoInfo.top : parent.bottom
-            anchors.bottomMargin: videoInfo.visible ? Math.round(stage._pad * 0.6) : 0
+            // The whole panel, nothing drawn over it: the pastor watches the
+            // video from the pulpit. Its timing lives in the header.
+            anchors.fill: parent
             visible: mediaPanel.visible && (mediaPanel._video || mediaPanel._picture)
             mediaKind: visible ? stage._mediaKind : ""
             mediaPath: visible ? stage._mediaPath : ""
             muted: true
             fitMode: "contain"
             loop: stage._mediaLoop
-        }
-
-        // ── Timing, under the video ──
-        // What someone waiting to speak needs: how long is left (big, amber
-        // for the last ten seconds), when that is on the clock, whether it is
-        // actually playing, and whether the room hears it.
-        Column {
-            id: videoInfo
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-            visible: mediaPanel._video && stageTransport.available && stageTransport.duration > 0
-            spacing: Math.round(stage._pad * 0.45)
-
-            readonly property real _leftMs: Math.max(0, stageTransport.duration - stageTransport.position)
-            readonly property bool _paused: !stageTransport.playing && !stageTransport.atEnd
-            readonly property bool _ended: stageTransport.atEnd && !stageTransport.loop
-            readonly property bool _ending: stageTransport.playing && !stageTransport.loop
-                                            && _leftMs <= 10000
-            readonly property color _tone: _ended ? stage._dim
-                                          : _paused ? stage._notesFg
-                                          : _ending ? stage._notesFg
-                                          : stage._accent
-            readonly property bool _noSound: !!(stage._item && stage._item.muted === true)
-
-            // Progress through the clip.
-            Rectangle {
-                width: parent.width
-                height: Math.max(4, Math.round(stage._pad * 0.3))
-                color: stage._rule
-                Rectangle {
-                    height: parent.height
-                    width: parent.width * Math.min(1, stageTransport.position
-                                                      / Math.max(1, stageTransport.duration))
-                    color: videoInfo._tone
-                }
-            }
-
-            Item {
-                width: parent.width
-                height: Math.max(leftValue.implicitHeight, stateRow.implicitHeight)
-
-                Row {
-                    id: stateRow
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    spacing: Math.round(stage._pad * 0.5)
-
-                    Badge {
-                        label: videoInfo._ended ? qsTr("ENDED")
-                             : videoInfo._paused ? qsTr("PAUSED")
-                             : qsTr("PLAYING")
-                        tone: videoInfo._tone
-                        pad: stage._pad; textSize: Math.round(stage._chromeSize * 0.75)
-                    }
-                    Badge { visible: stageTransport.loop; label: qsTr("LOOPS"); tone: stage._dim
-                            pad: stage._pad; textSize: Math.round(stage._chromeSize * 0.75) }
-                    Badge { visible: videoInfo._noSound; label: qsTr("NO SOUND"); tone: stage._dim
-                            pad: stage._pad; textSize: Math.round(stage._chromeSize * 0.75) }
-
-                    // Elapsed of total.
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: StageTimer._format(Math.floor(stageTransport.position / 1000))
-                              + " / " + StageTimer._format(Math.round(stageTransport.duration / 1000))
-                        color: stage._dim
-                        font.family: Theme.font.family
-                        font.pixelSize: stage._chromeSize
-                        font.features: { "tnum": 1 }
-                    }
-                }
-
-                // Time left, and the time of day it ends.
-                Column {
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    Text {
-                        id: leftValue
-                        anchors.right: parent.right
-                        text: videoInfo._ended ? qsTr("Ended")
-                            : qsTr("%1 left").arg(StageTimer._format(Math.ceil(videoInfo._leftMs / 1000)))
-                        color: videoInfo._tone
-                        font.family: Theme.font.family
-                        font.pixelSize: Math.round(stage._titleSize * 1.5)
-                        font.weight: Theme.font.weightBold
-                        font.features: { "tnum": 1 }
-                    }
-                    Text {
-                        anchors.right: parent.right
-                        visible: stageTransport.playing && !stageTransport.loop
-                        text: qsTr("ends at %1").arg(Qt.formatDateTime(
-                                  new Date(Date.now() + videoInfo._leftMs), stage._clockPattern))
-                        color: stage._dim
-                        font.family: Theme.font.family
-                        font.pixelSize: stage._chromeSize
-                    }
-                }
-            }
         }
 
         // A PDF has no picture here yet: say what it is rather than leave a

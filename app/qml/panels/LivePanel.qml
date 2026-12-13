@@ -100,15 +100,6 @@ Rectangle {
         AppState.autoAdvanceIntervalMs = 0
     }
 
-    // The timer repeats on its own when looping back to a page it is already
-    // on; keep the published due time moving with it.
-    Connections {
-        target: autoAdvanceTimer
-        function onTriggered() {
-            if (autoAdvanceTimer.running)
-                AppState.autoAdvanceDueAt = Date.now() + autoAdvanceTimer.interval
-        }
-    }
     Component.onDestruction: { AppState.autoAdvanceDueAt = 0; AppState.autoAdvanceIntervalMs = 0 }
 
     // Re-sync on every input that gates or paces the timer. liveSubIndex

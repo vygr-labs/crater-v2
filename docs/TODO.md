@@ -333,9 +333,10 @@ auto-advance → *Scripture & Song settings* (§🟡).
         picture for an image, and a video's time left.
   - [x] **Media on the stage.** A live video plays on the stage display
         (muted, from the audience output's own decoder, so no second decode)
-        with a progress bar, elapsed of total, time left (amber for the last
-        ten seconds), the clock time it ends, and Playing / Paused / Ended /
-        Loops / No sound tags. A presentation slide that is only a picture or
+        and fills the body, since the pastor watches it from the pulpit. Its
+        timing sits in the header (VIDEO LEFT 1:31, ENDS 19:37, LOOPS, NO
+        SOUND; amber when paused and for the last ten seconds) with a thin
+        progress line under it. A presentation slide that is only a picture or
         video shows it, and the Next box shows the next picture slide. While
         auto-advance runs, the header shows NEXT IN 0:07.
   - [ ] Follow-ups: the operator's own message presets; per-output targeting

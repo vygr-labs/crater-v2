@@ -289,7 +289,9 @@ ModalShell {
                                 text: root.cdEndMode === "hide"
                                       ? qsTr("The countdown leaves the audience screen by itself at 00:00.")
                                       : root.cdEndMode === "message"
-                                        ? qsTr("At 00:00 the countdown is replaced by this message, which stays until you press Hide.")
+                                        ? (endMsgField.text.trim().length > 0
+                                           ? qsTr("At 00:00 the countdown is replaced by this message, which stays until you press Hide.")
+                                           : qsTr("Type the message to show at 00:00. Left empty, 00:00 stays on screen."))
                                         : qsTr("The countdown stays on the audience screen showing 00:00 until you press Hide.")
                             }
                             LineField {
