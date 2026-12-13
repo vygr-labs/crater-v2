@@ -21,7 +21,9 @@ import Crater
 // into this item, exactly as ProjectionScene renders content, so the editor,
 // the thumbnails, the monitors and the projector all agree.
 Item {
-    id: layer
+    // Not "layer": inside the Loader's component that name resolves to
+    // the enclosing Item's own layer.* group, not this root.
+    id: overlayRoot
 
     // The live singleton by default; the dialog's preview overrides them.
     property bool   shown:     LiveMessages.active
@@ -40,16 +42,16 @@ Item {
     property int _rev: 0
     Connections {
         target: ThemeService
-        function onDefaultsChanged()  { layer._rev++ }
-        function onAllThemesChanged() { layer._rev++ }
+        function onDefaultsChanged()  { overlayRoot._rev++ }
+        function onAllThemesChanged() { overlayRoot._rev++ }
     }
     Connections {
         target: OutputService
-        function onOutputsChanged() { layer._rev++ }
+        function onOutputsChanged() { overlayRoot._rev++ }
     }
     Connections {
         target: SettingsService
-        function onOutputModeChanged() { layer._rev++ }
+        function onOutputModeChanged() { overlayRoot._rev++ }
     }
 
     readonly property var theme: {
@@ -78,8 +80,8 @@ Item {
     function _resolve(node) {
         const data = node.data || {}
         switch (data.linkage) {
-            case "overlayText":    return layer.text
-            case "overlayCaption": return layer.caption
+            case "overlayText":    return overlayRoot.text
+            case "overlayCaption": return overlayRoot.caption
             case "custom":         return data.text || ""
             default:               return ""
         }
@@ -97,27 +99,27 @@ Item {
     Loader {
         id: graphLoader
         anchors.fill: parent
-        active: layer.visible && layer._nodes.length > 0
+        active: overlayRoot.visible && overlayRoot._nodes.length > 0
         sourceComponent: Item {
             Item {
                 id: letterbox
                 anchors.centerIn: parent
-                readonly property real _scale: Math.min(parent.width  / layer._canvas.width,
-                                                        parent.height / layer._canvas.height)
-                width:  layer._canvas.width  * _scale
-                height: layer._canvas.height * _scale
+                readonly property real _scale: Math.min(parent.width  / overlayRoot._canvas.width,
+                                                        parent.height / overlayRoot._canvas.height)
+                width:  overlayRoot._canvas.width  * _scale
+                height: overlayRoot._canvas.height * _scale
                 clip: true
 
                 Item {
-                    width:  layer._canvas.width
-                    height: layer._canvas.height
+                    width:  overlayRoot._canvas.width
+                    height: overlayRoot._canvas.height
                     transformOrigin: Item.TopLeft
                     scale: letterbox._scale
 
                     ThemedNodeGraph {
                         anchors.fill: parent
-                        nodes:         layer._nodes
-                        resolveTextFn: node => layer._resolve(node)
+                        nodes:         overlayRoot._nodes
+                        resolveTextFn: node => overlayRoot._resolve(node)
                         // The time changes every second; entrances replaying
                         // each tick would make it flicker.
                         suppressAnimations: true
@@ -133,13 +135,13 @@ Item {
     Text {
         anchors.centerIn: parent
         width: parent.width * 0.86
-        visible: !graphLoader.active && layer.visible
-        text: layer.text
+        visible: !graphLoader.active && overlayRoot.visible
+        text: overlayRoot.text
         color: "#ffffff"
         horizontalAlignment: Text.AlignHCenter
         font.family: Theme.font.family
         font.weight: Theme.font.weightBold
-        font.pixelSize: Math.max(8, layer.height * 0.2)
+        font.pixelSize: Math.max(8, overlayRoot.height * 0.2)
         font.features: { "tnum": 1 }
         fontSizeMode: Text.Fit
         minimumPixelSize: 8

@@ -44,7 +44,9 @@ Rectangle {
     function _refreshPreview() {
         if (!_wt) return
         previewDebounce.stop()
-        _previewTheme = ({ tokens: _wt.toTokens() })
+        // The kind too, so a Timers & messages design previews over a
+        // stand-in slide with its own sample text.
+        _previewTheme = ({ tokens: _wt.toTokens(), kind: workspace.themeKind })
     }
 
     Timer {

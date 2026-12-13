@@ -156,6 +156,16 @@ private slots:
         wt.loadFrom(oneDesignTokens());
         QCOMPARE(wt.unusedStandardLayoutIds(QStringLiteral("overlay")),
                  (QStringList{ "countUp", "clock", "message" }));
+
+        // An added overlay design copies the default's time and caption and
+        // gains no slide title or body.
+        QVERIFY(!wt.addLayout(QStringLiteral("clock"), {}).isEmpty());
+        wt.setCurrentLayout(QStringLiteral("clock"));
+        QStringList l;
+        for (const QVariant& v : wt.nodes())
+            l << v.toMap().value(QStringLiteral("data")).toMap().value(QStringLiteral("linkage")).toString();
+        l.sort();
+        QCOMPARE(l, (QStringList{ "overlayCaption", "overlayText" }));
     }
 
     void overlayThemeFileImports()
