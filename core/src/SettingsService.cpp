@@ -96,15 +96,13 @@ QVariant stageValue(const QString& key, const QVariant& v)
     return v.toBool();
 }
 
-// The audience overlay's look (LiveMessages): where it sits, what is behind
-// it, and the clock's format. Kept between sessions because it is set up
-// once for a room; what it shows is not, since a countdown left running
-// last Sunday means nothing this Sunday.
+// The audience overlay's clock format (LiveMessages). Kept between sessions
+// because it is set up once for a room; what the overlay shows is not, since
+// a countdown left running last Sunday means nothing this Sunday. How it
+// looks is a Timers & messages theme (ThemeService, kind "overlay").
 QVariantMap overlayDefaults()
 {
     QVariantMap m;
-    m.insert(QStringLiteral("position"),         QStringLiteral("center"));
-    m.insert(QStringLiteral("background"),       QStringLiteral("solid"));
     m.insert(QStringLiteral("clock24h"),         false);
     m.insert(QStringLiteral("clockShowSeconds"), false);
     return m;
@@ -113,18 +111,7 @@ QVariantMap overlayDefaults()
 QVariant overlayValue(const QString& key, const QVariant& v)
 {
     if (!overlayDefaults().contains(key)) return {};
-    const int type = v.typeId();
-    if (key == QLatin1String("position") || key == QLatin1String("background")) {
-        if (type != QMetaType::QString) return {};
-        const QString s = v.toString();
-        static const QStringList positions{QStringLiteral("top"), QStringLiteral("center"),
-                                           QStringLiteral("bottom")};
-        static const QStringList backgrounds{QStringLiteral("none"), QStringLiteral("dim"),
-                                             QStringLiteral("solid")};
-        const QStringList& allowed = key == QLatin1String("position") ? positions : backgrounds;
-        return allowed.contains(s) ? QVariant(s) : QVariant();
-    }
-    if (type != QMetaType::Bool) return {};
+    if (v.typeId() != QMetaType::Bool) return {};
     return v.toBool();
 }
 

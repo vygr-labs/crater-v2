@@ -97,7 +97,7 @@ private slots:
         QCOMPARE(t.name, QStringLiteral("Full screen"));
         QCOMPARE(t.kind, QStringLiteral("overlay"));
         QVERIFY(t.isBuiltin);
-        QCOMPARE(scalar(QStringLiteral("SELECT count(*) FROM themes WHERE kind = 'overlay' AND is_builtin = 1")), 5);
+        QCOMPARE(scalar(QStringLiteral("SELECT count(*) FROM themes WHERE kind = 'overlay' AND is_builtin = 1")), 6);
     }
 
     // Every built-in validates and carries all four designs, each with the
@@ -120,7 +120,7 @@ private slots:
                     QVERIFY2(l.contains(QStringLiteral("overlayCaption")), qPrintable(t.name + " / " + id));
             }
         }
-        QCOMPARE(seen, 5);
+        QCOMPARE(seen, 6);
     }
 
     // A theme with only a countdown design still shows a clock and a
@@ -199,7 +199,7 @@ private slots:
         }
         crater::runAllMigrations();
         QCOMPARE(scalar(QStringLiteral("SELECT count(*) FROM themes WHERE kind <> 'overlay'")), before);
-        QCOMPARE(scalar(QStringLiteral("SELECT count(*) FROM themes WHERE kind = 'overlay' AND is_builtin = 1")), 5);
+        QCOMPARE(scalar(QStringLiteral("SELECT count(*) FROM themes WHERE kind = 'overlay' AND is_builtin = 1")), 6);
         crater::ThemeService themes;
         QCOMPARE(themes.theme(ours).name, QStringLiteral("Ours"));
         QVERIFY(scalar(QStringLiteral("SELECT min(id) FROM themes WHERE kind = 'overlay'")) > ours);

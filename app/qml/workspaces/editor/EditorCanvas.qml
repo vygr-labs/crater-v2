@@ -130,6 +130,15 @@ Item {
                     }
                     return "#000000"
                 }
+                visible: root.workspace.themeKind !== "overlay"
+            }
+            // A Timers & messages theme is drawn over the live content, and
+            // its transparency is the design: show a stand-in slide under
+            // it instead of its first container's colour at full strength.
+            OverlayBackdrop {
+                anchors.fill: parent
+                z: -2
+                visible: root.workspace.themeKind === "overlay"
             }
 
             // The composition's 1px frame, over the nodes. Paint only, so it

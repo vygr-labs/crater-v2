@@ -113,6 +113,40 @@ Rectangle {
     // six more designs to curate before they have decided what the first one
     // looks like.
     function _newThemeTokens(kind) {
+        // Timers & messages: a countdown and its caption over nothing, so
+        // the content shows through until the author adds a backdrop. The
+        // rail's Add builds the count up, clock and message designs from it.
+        if (kind === "overlay") {
+            return {
+                version: 3,
+                canvas: { width: 1920, height: 1080 },
+                layouts: [{
+                  id: "countdown",
+                  name: qsTr("Countdown"),
+                  "default": true,
+                  nodes: [
+                    { id: "time", kind: "text",
+                      style: { x: 7, y: 28, width: 86, height: 30, z: 10, opacity: 1,
+                               color: "#ffffff", fontFamily: "Funnel Sans",
+                               fontPixelSize: 260, fontWeight: 700,
+                               lineHeightMultiplier: 1.15, tabularNumbers: true,
+                               textAlign: "center", verticalAlign: "center",
+                               textOutlineColor: "#000000", textOutlineWidth: 6 },
+                      data:  { layerName: "Time", linkage: "overlayText",
+                               autoResize: true, maxFontSize: 260 } },
+                    { id: "caption", kind: "text",
+                      style: { x: 10, y: 60, width: 80, height: 10, z: 10, opacity: 1,
+                               color: "#e8ecf1", fontFamily: "Funnel Sans",
+                               fontPixelSize: 54, fontWeight: 500,
+                               lineHeightMultiplier: 1.15,
+                               textAlign: "center", verticalAlign: "center",
+                               textOutlineColor: "#000000", textOutlineWidth: 4 },
+                      data:  { layerName: "Caption", linkage: "overlayCaption",
+                               autoResize: true, maxFontSize: 54 } }
+                  ]
+                }]
+            }
+        }
         const linkage = kind === "song"         ? "lyric"
                       : kind === "scripture"    ? "scriptureText"
                       : kind === "presentation" ? "presentationBody"
@@ -201,6 +235,19 @@ Rectangle {
     readonly property string mockStrongsPartOfSpeech: "Noun, feminine"
     readonly property string mockStrongsText: "Definition: love, goodwill\nUsage: love, benevolence, good will; plural: love-feasts."
     readonly property string mockStrongsPage: "1 / 2"
+    // Timers & messages: what each design shows (the countdown in the
+    // countdown design, a message in the message design, and so on).
+    function mockOverlayText(id) {
+        switch (id) {
+            case "countUp": return "12:34"
+            case "clock":   return "10:30"
+            case "message": return qsTr("Please silence your phones")
+            default:        return "04:59"
+        }
+    }
+    function _overlayCaptionFor(id) {
+        return (id === "clock" || id === "message") ? "" : qsTr("Service starts in")
+    }
     // The right-hand passage of a split screen slide.
     readonly property string mockScriptureRefRight:  "Romans 5:8 (KJV)"
     readonly property string mockScriptureTextRight: "But God commendeth his love toward us, in that, while we were yet sinners, Christ died for us."
@@ -221,6 +268,8 @@ Rectangle {
             case "strongsPartOfSpeech": return mockStrongsPartOfSpeech
             case "strongsText":         return mockStrongsText
             case "strongsPage":         return mockStrongsPage
+            case "overlayText":         return mockOverlayText(workingTheme.currentLayoutId)
+            case "overlayCaption":      return _overlayCaptionFor(workingTheme.currentLayoutId)
             case "scriptureRefRight":  return mockScriptureRefRight
             case "scriptureTextRight": return mockScriptureTextRight
             case "custom":            return data.text || qsTr("(empty)")
@@ -455,16 +504,19 @@ Rectangle {
             anchors.right: propsPanel.left
             color: Theme.color.bgContent
 
-            // Presentation themes only. Every other kind renders one design
-            // and has no way to name a second — a lyric slide is a lyric
-            // slide — so a rail there would let an author build layouts
-            // nothing could ever select, which is worse than not offering it.
+            // Presentation and Timers & messages themes only. Every other
+            // kind renders one design and has no way to name a second — a
+            // lyric slide is a lyric slide — so a rail there would let an
+            // author build layouts nothing could ever select, which is worse
+            // than not offering it. The overlay picks its design by what is
+            // up: countdown, count up, clock or message.
             LayoutRail {
                 id: layoutRail
                 anchors.top: parent.top
                 anchors.left: parent.left
                 anchors.right: parent.right
                 visible: workspace.themeKind === "presentation"
+                         || workspace.themeKind === "overlay"
                 height: visible ? implicitHeight : 0
                 workspace: workspace
             }

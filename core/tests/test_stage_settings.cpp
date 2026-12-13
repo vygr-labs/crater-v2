@@ -71,17 +71,15 @@ private slots:
     {
         SettingsService s;
         QVariantMap m = s.overlayStyle();
-        QCOMPARE(m.value("position").toString(), QStringLiteral("center"));
-        QCOMPARE(m.value("background").toString(), QStringLiteral("solid"));
+        QCOMPARE(m.size(), 2);
         QCOMPARE(m.value("clock24h").toBool(), false);
         QCOMPARE(m.value("clockShowSeconds").toBool(), false);
 
         QSignalSpy changed(&s, &SettingsService::overlayStyleChanged);
-        s.setOverlayStyleValue("position", "left");
-        s.setOverlayStyleValue("background", "center");  // a position, not a background
+        s.setOverlayStyleValue("position", "bottom");  // the theme's job now
         s.setOverlayStyleValue("clock24h", 1);
         s.setOverlayStyleValue("size", "big");
-        s.setOverlayStyleValue("position", "center");     // unchanged
+        s.setOverlayStyleValue("clock24h", false);     // unchanged
         QCOMPARE(changed.count(), 0);
     }
 
@@ -89,13 +87,9 @@ private slots:
     {
         {
             SettingsService s;
-            s.setOverlayStyleValue("position", "bottom");
-            s.setOverlayStyleValue("background", "dim");
             s.setOverlayStyleValue("clock24h", true);
         }
         SettingsService s;
-        QCOMPARE(s.overlayStyle().value("position").toString(), QStringLiteral("bottom"));
-        QCOMPARE(s.overlayStyle().value("background").toString(), QStringLiteral("dim"));
         QCOMPARE(s.overlayStyle().value("clock24h").toBool(), true);
         QCOMPARE(s.overlayStyle().value("clockShowSeconds").toBool(), false);
     }

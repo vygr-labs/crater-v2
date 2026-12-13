@@ -741,6 +741,7 @@ Item {
             LiveOverlayLayer {
                 id: liveOverlay
                 anchors.fill: parent
+                outputKind: scene.outputKind
             }
         }
     }

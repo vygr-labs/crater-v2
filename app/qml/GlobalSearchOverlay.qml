@@ -261,6 +261,7 @@ ModalShell {
         if (kind === "song")      return qsTr("Song theme")
         if (kind === "scripture") return qsTr("Scripture theme")
         if (kind === "strongs")   return qsTr("Strong's theme")
+        if (kind === "overlay")   return qsTr("Timers & messages theme")
         return qsTr("Presentation theme")
     }
 

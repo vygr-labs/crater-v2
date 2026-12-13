@@ -153,7 +153,7 @@ Rectangle {
     function _openAddMenu(originItem) {
         const wt    = _wt
         const items = []
-        const unused = wt.unusedStandardLayoutIds()
+        const unused = wt.unusedStandardLayoutIds(root.workspace.themeKind)
         for (let i = 0; i < unused.length; i++) {
             const id = unused[i]
             items.push({

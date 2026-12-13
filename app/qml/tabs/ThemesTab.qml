@@ -23,7 +23,7 @@ Item {
 
     // ── Filter + defaults state ─────────────────────────────────────────
     // kindFilter narrows the grid to a single kind ("song" | "scripture" |
-    // "presentation" | "strongs") or shows everything ("all"). Local to the
+    // "presentation" | "strongs" | "overlay") or shows everything ("all"). Local to the
     // tab; resets on app restart.
     property string kindFilter: "all"
 
@@ -40,14 +40,15 @@ Item {
     // is labelled PRIMARY and the flyout's "Primary HDMI" option writes it.
     // Also refreshed on allThemesChanged because deleting the active default
     // shifts the resolver to the next theme of that kind.
-    property var _defaultIds: ({ song: 0, scripture: 0, presentation: 0, strongs: 0 })
+    property var _defaultIds: ({ song: 0, scripture: 0, presentation: 0, strongs: 0, overlay: 0 })
 
     function _refreshDefaults() {
         _defaultIds = {
             song:         ThemeService.defaultFor("song").id         || 0,
             scripture:    ThemeService.defaultFor("scripture").id    || 0,
             presentation: ThemeService.defaultFor("presentation").id || 0,
-            strongs:      ThemeService.defaultFor("strongs").id      || 0
+            strongs:      ThemeService.defaultFor("strongs").id      || 0,
+            overlay:      ThemeService.defaultFor("overlay").id      || 0
         }
     }
 
@@ -283,6 +284,12 @@ Item {
             active: root.kindFilter === "strongs"
             onClicked: root.kindFilter = "strongs"
         }
+        GhostButton {
+            text: qsTr("Timers & messages")
+            iconName: Theme.scheduleKindIcon("overlay")
+            active: root.kindFilter === "overlay"
+            onClicked: root.kindFilter = "overlay"
+        }
     }
 
     Row {
@@ -417,7 +424,10 @@ Item {
                           action: function() { AppState.openThemeEditor(-1, "scripture") } },
                         { label: qsTr("Presentation theme"),
                           iconName: Theme.scheduleKindIcon("presentation"),
-                          action: function() { AppState.openThemeEditor(-1, "presentation") } }
+                          action: function() { AppState.openThemeEditor(-1, "presentation") } },
+                        { label: qsTr("Timers & messages theme"),
+                          iconName: Theme.scheduleKindIcon("overlay"),
+                          action: function() { AppState.openThemeEditor(-1, "overlay") } }
                     ].concat(root._showStrongs ? [
                         { label: qsTr("Strong's theme"),
                           iconName: Theme.scheduleKindIcon("strongs"),

@@ -270,9 +270,9 @@ private:
     // Settings/stageDisplay. Writes go through setStageDisplayValue().
     Q_PROPERTY(QVariantMap stageDisplay READ stageDisplay NOTIFY stageDisplayChanged)
 
-    // The audience overlay's look (LiveMessages): position ("top" |
-    // "center" | "bottom"), background ("none" | "dim" | "solid"), clock24h
-    // and clockShowSeconds. Complete, defaults filled in. Stored as JSON in
+    // The audience overlay's clock format (LiveMessages): clock24h and
+    // clockShowSeconds. Its look is a Timers & messages theme. Complete,
+    // defaults filled in. Stored as JSON in
     // Settings/overlayStyle; writes go through setOverlayStyleValue().
     Q_PROPERTY(QVariantMap overlayStyle READ overlayStyle NOTIFY overlayStyleChanged)
 

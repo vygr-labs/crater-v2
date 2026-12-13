@@ -1164,6 +1164,7 @@ QtObject {
             case "pdf":          return color.typeSermon   // PDFs commonly carry sermon notes — share the sermon tint
             case "presentation": return color.typeSermon
             case "strongs":      return color.typeScripture
+            case "overlay":      return color.typeMedia
             default:             return color.textSecondary
         }
     }
@@ -1179,6 +1180,7 @@ QtObject {
             case "pdf":          return "file-text"
             case "presentation": return "presentation"
             case "strongs":      return "book-text"
+            case "overlay":      return "message-square"
             default:             return "list"
         }
     }

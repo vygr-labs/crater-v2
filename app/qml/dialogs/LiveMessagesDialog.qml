@@ -10,9 +10,9 @@ import Crater
 // Ctrl+Shift+M.
 //
 // What to show is only sent when the operator presses Show, so switching tabs
-// or typing never disturbs what is already up. Where it sits, the background
-// and the clock format change the overlay straight away: they are adjustments
-// to what is on screen, and seeing them land is the point.
+// or typing never disturbs what is already up. The look (a Timers & messages
+// theme) and the clock format change the overlay straight away: they are
+// adjustments to what is on screen, and seeing them land is the point.
 //
 // The preview is a real LiveOverlayLayer fed from this dialog's fields, so it
 // matches what Show will put up.
@@ -80,6 +80,61 @@ ModalShell {
         case "clock":   LiveMessages.showClock(); break
         case "message": LiveMessages.showMessage(msgField.text.trim()); break
         }
+    }
+
+    // ── Look: the Timers & messages theme ───────────────────────────────
+    // The one the main screen wears (its pin, else the overlay default),
+    // which is what the preview and the projector show. Picking one sets
+    // the default and retires a main-screen pin, exactly as the Themes
+    // tab's "Primary" does. Another output can pin its own from the tab.
+    property int _themeRev: 0
+    Connections {
+        target: ThemeService
+        function onDefaultsChanged()  { root._themeRev++ }
+        function onAllThemesChanged() { root._themeRev++ }
+    }
+    Connections {
+        target: OutputService
+        function onOutputsChanged() { root._themeRev++ }
+    }
+    readonly property var _overlayThemes: {
+        _themeRev  // dep
+        return ThemeService.allThemes.filter(t => t.kind === "overlay")
+    }
+    readonly property var _currentTheme: {
+        _themeRev  // dep
+        return AppState.resolveItemTheme({ kind: "overlay" }, "primary")
+    }
+    // Combobox shows its value as text, so options carry a name each, made
+    // unique (two themes may share a name) and mapped back to the id.
+    readonly property var _themeOptions: {
+        const seen = {}
+        const out = []
+        for (let i = 0; i < _overlayThemes.length; i++) {
+            const t = _overlayThemes[i]
+            let name = t.name
+            seen[name] = (seen[name] || 0) + 1
+            if (seen[name] > 1) name = t.name + " (" + seen[name] + ")"
+            out.push({ label: name, value: name, id: t.id })
+        }
+        return out
+    }
+    readonly property string _currentThemeLabel: {
+        for (let i = 0; i < _themeOptions.length; i++)
+            if (_themeOptions[i].id === _currentTheme.id) return _themeOptions[i].label
+        return ""
+    }
+    function _pickTheme(label) {
+        for (let i = 0; i < _themeOptions.length; i++) {
+            if (_themeOptions[i].label !== label) continue
+            OutputService.setThemeIdFor("primary", "overlay", 0)
+            ThemeService.setDefaultFor("overlay", _themeOptions[i].id)
+            return
+        }
+    }
+    function _editTheme(id) {
+        AppState.closeModal()
+        AppState.openThemeEditor(id, "overlay")
     }
 
     function _modeLabel(m) {
@@ -417,31 +472,34 @@ ModalShell {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2
-                    FieldLabel { text: qsTr("Position") }
-                    SegmentedControl {
+                    FieldLabel { text: qsTr("Look") }
+                    RowLayout {
                         Layout.fillWidth: true
-                        options: [
-                            { value: "top",    label: qsTr("Top") },
-                            { value: "center", label: qsTr("Center") },
-                            { value: "bottom", label: qsTr("Bottom") }
-                        ]
-                        current: LiveMessages.position
-                        onChanged: function(v) { LiveMessages.setStyle("position", v) }
+                        spacing: Theme.space.sm
+                        Combobox {
+                            id: themeCombo
+                            Layout.fillWidth: true
+                            searchable: root._themeOptions.length > 8
+                            options: root._themeOptions
+                            value: root._currentThemeLabel
+                            onValueSelected: function(v) { root._pickTheme(v) }
+                        }
+                        GhostButton {
+                            text: qsTr("Edit")
+                            iconName: "edit"
+                            enabled: root._currentTheme.id > 0
+                            onClicked: root._editTheme(root._currentTheme.id)
+                        }
+                        GhostButton {
+                            text: qsTr("New")
+                            iconName: "plus"
+                            onClicked: root._editTheme(-1)
+                        }
                     }
-                }
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 2
-                    FieldLabel { text: qsTr("Background") }
-                    SegmentedControl {
-                        Layout.fillWidth: true
-                        options: [
-                            { value: "none",  label: qsTr("None") },
-                            { value: "dim",   label: qsTr("Dim") },
-                            { value: "solid", label: qsTr("Solid") }
-                        ]
-                        current: LiveMessages.background
-                        onChanged: function(v) { LiveMessages.setStyle("background", v) }
+                    Hint {
+                        text: root._currentTheme.isBuiltin
+                              ? qsTr("Edit makes your own copy of a built-in look: fonts, colours, where it sits and what is behind it, for the countdown, count up, clock and message each.")
+                              : qsTr("Fonts, colours, where it sits and what is behind it, for the countdown, count up, clock and message each. Another screen can wear its own from the Themes tab.")
                     }
                 }
             }
@@ -455,16 +513,20 @@ ModalShell {
 
                 FieldLabel { text: qsTr("Preview") }
 
-                // A grey stand-in for the live slide, so None, Dim and Solid
-                // read differently.
+                // A stand-in for the live slide, so a dimmed, a corner and a
+                // text-only look read differently.
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: width * 9 / 16
-                    color: "#3a3a40"
+                    color: "transparent"
                     border.color: Theme.color.borderStrong
                     border.width: 1
                     clip: true
 
+                    OverlayBackdrop {
+                        anchors.fill: parent
+                        anchors.margins: 1
+                    }
                     LiveOverlayLayer {
                         id: previewLayer
                         anchors.fill: parent
@@ -473,8 +535,7 @@ ModalShell {
                         text:       root._previewText
                         caption:    root.pendingMode === "countdown" ? captionField.text : ""
                         isMessage:  root.pendingMode === "message"
-                        position:   LiveMessages.position
-                        background: LiveMessages.background
+                        mode:       root.pendingMode
                     }
                 }
 

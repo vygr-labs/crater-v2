@@ -38,6 +38,8 @@ common church ones:
   Top bar       a band across the top (old top)
   Corner        a small countdown in the bottom-right corner, for a
                 walk-in loop or announcements playing underneath
+  Text only     outlined text straight over the content, no backdrop
+                (the old "no background")
 
 Full screen is the first built-in, so ThemeService::defaultFor('overlay')
 falls back to it and nothing changes for anyone who never picks another.
@@ -77,7 +79,8 @@ def box(nid, name, x, y, w, h, color, opacity=1.0, z=1):
 
 
 def text(nid, name, linkage, x, y, w, h, size, weight=700, align="center",
-         valign="center", color=WHITE, digits=True, spacing=0, upper=False, z=3):
+         valign="center", color=WHITE, digits=True, spacing=0, upper=False, z=3,
+         outline=False):
     style = {"x": x, "y": y, "width": w, "height": h, "z": z, "opacity": 1,
              "color": color, "fontFamily": FONT, "fontPixelSize": size,
              "fontWeight": weight, "lineHeightMultiplier": 1.15,
@@ -88,6 +91,12 @@ def text(nid, name, linkage, x, y, w, h, size, weight=700, align="center",
         style["letterSpacing"] = spacing
     if upper:
         style["textTransform"] = "uppercase"
+    if outline:
+        # Readable over any content: a black stroke and a soft shadow.
+        style.update({"textOutlineColor": "#000000", "textOutlineWidth": 6,
+                      "textOutlineSoftness": 0.2, "textShadowColor": "#000000",
+                      "textShadowOffsetX": 0, "textShadowOffsetY": 4,
+                      "textShadowBlur": 16})
     return {"id": nid, "kind": "text", "style": style,
             "data": {"layerName": name, "linkage": linkage,
                      "autoResize": True, "maxFontSize": size}}
@@ -106,22 +115,26 @@ def layouts(timer, clock, message):
 # ── The built-ins ──────────────────────────────────────────────────────────
 
 def centred(backdrop_opacity):
-    """Full screen (opacity 1) and Dimmed (0.6): text in the middle."""
+    """Full screen (opacity 1), Dimmed (0.6) and Text only (no backdrop):
+    text in the middle."""
+    o = backdrop_opacity == 0
+
     def bg():
-        return box("bg", "Backdrop", 0, 0, 100, 100, "#000000", backdrop_opacity, z=0)
+        return [] if o else [box("bg", "Backdrop", 0, 0, 100, 100, "#000000",
+                                 backdrop_opacity, z=0)]
 
     def timer():
-        return [bg(),
-                text("time", "Time", "overlayText", 7, 28, 86, 30, 260),
-                text("caption", "Caption", "overlayCaption", 10, 60, 80, 10, 54,
-                     weight=500, color=SOFT, digits=False)]
+        return bg() + [
+            text("time", "Time", "overlayText", 7, 28, 86, 30, 260, outline=o),
+            text("caption", "Caption", "overlayCaption", 10, 60, 80, 10, 54,
+                 weight=500, color=SOFT, digits=False, outline=o)]
 
     def clock():
-        return [bg(), text("time", "Time", "overlayText", 7, 33, 86, 34, 260)]
+        return bg() + [text("time", "Time", "overlayText", 7, 33, 86, 34, 260, outline=o)]
 
     def message():
-        return [bg(), text("message", "Message", "overlayText", 8, 15, 84, 70, 110,
-                           weight=600, digits=False)]
+        return bg() + [text("message", "Message", "overlayText", 8, 15, 84, 70, 110,
+                            weight=600, digits=False, outline=o)]
 
     return layouts(timer, clock, message)
 
@@ -184,6 +197,7 @@ THEMES = [
     ("Lower third", "lower-third", band(top=False)),
     ("Top bar", "top-bar", band(top=True)),
     ("Corner", "corner", corner()),
+    ("Text only", "text-only", centred(0)),
 ]
 
 
@@ -252,7 +266,7 @@ SELECT 'overlay', {sql_literal(name)}, {sql_literal(compact)}, 1, 3,
 -- it; hand edits here are lost. The same generator writes readable copies
 -- of the themes to docs/examples/overlay-*.theme.json.
 --
--- Adds 'overlay' to themes.kind and seeds five built-in overlay themes.
+-- Adds 'overlay' to themes.kind and seeds six built-in overlay themes.
 -- Full screen, the first, reproduces the overlay's old default look, so
 -- nothing on screen changes until someone picks another.
 --
