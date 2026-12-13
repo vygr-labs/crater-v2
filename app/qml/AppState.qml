@@ -90,6 +90,11 @@ QtObject {
     property int  liveScheduleIndex:     -1   // what's on Live pane (-1 = nothing)
     property int  previewSubIndex:        0   // page within selected item shown in Preview
     property int  liveSubIndex:           0   // page within live item shown in Live
+    // When auto-advance will step the live item next (epoch ms), and its
+    // interval, or 0 while it is not running. LivePanel owns the timer; the
+    // stage display reads these to show "NEXT IN 0:07".
+    property real autoAdvanceDueAt:       0
+    property int  autoAdvanceIntervalMs:  0
 
     // Operator's staged crop for the previewed image / PDF, in normalized
     // 0..1 coordinates. PreviewPanel mirrors the CroppableMediaPreview's

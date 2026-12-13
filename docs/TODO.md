@@ -331,6 +331,13 @@ auto-advance → *Scripture & Song settings* (§🟡).
         Settings gains the stage clock format, the countdown warning time and
         a preview. The stage shows both passages of split scripture, the
         picture for an image, and a video's time left.
+  - [x] **Media on the stage.** A live video plays on the stage display
+        (muted, from the audience output's own decoder, so no second decode)
+        with a progress bar, elapsed of total, time left (amber for the last
+        ten seconds), the clock time it ends, and Playing / Paused / Ended /
+        Loops / No sound tags. A presentation slide that is only a picture or
+        video shows it, and the Next box shows the next picture slide. While
+        auto-advance runs, the header shows NEXT IN 0:07.
   - [ ] Follow-ups: the operator's own message presets; per-output targeting
         of the overlay (audience only, NDI only); the overlay's font following
         the theme.

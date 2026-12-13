@@ -269,12 +269,12 @@ ModalShell {
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: Theme.space.sm
-                            FieldLabel { text: qsTr("At zero") }
+                            FieldLabel { text: qsTr("When the countdown reaches 00:00") }
                             SegmentedControl {
                                 Layout.fillWidth: true
                                 options: [
-                                    { value: "hold",    label: qsTr("Stay on 00:00") },
-                                    { value: "hide",    label: qsTr("Hide") },
+                                    { value: "hold",    label: qsTr("Keep showing 00:00") },
+                                    { value: "hide",    label: qsTr("Take it off screen") },
                                     { value: "message", label: qsTr("Show a message") }
                                 ]
                                 current: root.cdEndMode
@@ -282,6 +282,15 @@ ModalShell {
                                     root.cdEndMode = v
                                     if (v === "message") endMsgField.focusInput()
                                 }
+                            }
+                            // Spells out what the audience will see, so the
+                            // choice is never a guess.
+                            Hint {
+                                text: root.cdEndMode === "hide"
+                                      ? qsTr("The countdown leaves the audience screen by itself at 00:00.")
+                                      : root.cdEndMode === "message"
+                                        ? qsTr("At 00:00 the countdown is replaced by this message, which stays until you press Hide.")
+                                        : qsTr("The countdown stays on the audience screen showing 00:00 until you press Hide.")
                             }
                             LineField {
                                 id: endMsgField

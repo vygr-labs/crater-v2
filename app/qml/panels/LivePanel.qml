@@ -65,7 +65,7 @@ Rectangle {
         repeat: true
         onTriggered: {
             const last = root.pages.length - 1
-            if (last < 1) { autoAdvanceTimer.stop(); return }
+            if (last < 1) { root._stopAutoAdvance(); return }
             if (AppState.liveSubIndex < last) {
                 AppState.liveSubIndex = AppState.liveSubIndex + 1
                 ProjectionService.setPage(AppState.liveSubIndex)
@@ -73,7 +73,7 @@ Rectangle {
                 AppState.liveSubIndex = 0
                 ProjectionService.setPage(AppState.liveSubIndex)
             } else {
-                autoAdvanceTimer.stop()   // reached the end, nothing to loop to
+                root._stopAutoAdvance()   // reached the end, nothing to loop to
             }
         }
     }
@@ -85,9 +85,31 @@ Rectangle {
                        && last >= 1
                        && !AppState.isClear
                        && (SettingsService.autoAdvanceLoop || AppState.liveSubIndex < last)
-        if (shouldRun) autoAdvanceTimer.restart()   // (re)arm a fresh full interval
-        else           autoAdvanceTimer.stop()
+        if (shouldRun) {
+            autoAdvanceTimer.restart()   // (re)arm a fresh full interval
+            AppState.autoAdvanceIntervalMs = autoAdvanceTimer.interval
+            AppState.autoAdvanceDueAt = Date.now() + autoAdvanceTimer.interval
+        } else {
+            _stopAutoAdvance()
+        }
     }
+
+    function _stopAutoAdvance() {
+        autoAdvanceTimer.stop()
+        AppState.autoAdvanceDueAt = 0
+        AppState.autoAdvanceIntervalMs = 0
+    }
+
+    // The timer repeats on its own when looping back to a page it is already
+    // on; keep the published due time moving with it.
+    Connections {
+        target: autoAdvanceTimer
+        function onTriggered() {
+            if (autoAdvanceTimer.running)
+                AppState.autoAdvanceDueAt = Date.now() + autoAdvanceTimer.interval
+        }
+    }
+    Component.onDestruction: { AppState.autoAdvanceDueAt = 0; AppState.autoAdvanceIntervalMs = 0 }
 
     // Re-sync on every input that gates or paces the timer. liveSubIndex
     // firing here (from either a manual jump or the timer's own advance) is
