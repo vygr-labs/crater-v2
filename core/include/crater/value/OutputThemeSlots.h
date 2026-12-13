@@ -25,12 +25,14 @@ struct OutputThemeSlots
     Q_PROPERTY(int scripture    MEMBER scripture)
     Q_PROPERTY(int presentation MEMBER presentation)
     Q_PROPERTY(int strongs      MEMBER strongs)
+    Q_PROPERTY(int overlay      MEMBER overlay)
 
 public:
     int song         = 0;
     int scripture    = 0;
     int presentation = 0;
     int strongs      = 0;
+    int overlay      = 0;   // Timers & messages: the audience countdown and messages
 
     bool operator==(const OutputThemeSlots&) const = default;
 };

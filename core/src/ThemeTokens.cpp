@@ -32,8 +32,16 @@ QString slotForTextLinkage(const QString& linkage)
 
 }  // namespace
 
-QStringList standardLayoutIds()
+QStringList standardLayoutIds(const QString& kind)
 {
+    if (kind == QLatin1String("overlay")) {
+        return {
+            QString::fromLatin1(kLayoutCountdown),
+            QString::fromLatin1(kLayoutCountUp),
+            QString::fromLatin1(kLayoutClock),
+            QString::fromLatin1(kLayoutMessage),
+        };
+    }
     return {
         QString::fromLatin1(kLayoutTitle),
         QString::fromLatin1(kLayoutSection),
@@ -54,6 +62,10 @@ QString defaultLayoutName(const QString& layoutId)
     if (layoutId == QLatin1String(kLayoutQuote))     return QStringLiteral("Quote");
     if (layoutId == QLatin1String(kLayoutPicture))   return QStringLiteral("Picture");
     if (layoutId == QLatin1String(kLayoutBlank))     return QStringLiteral("Blank");
+    if (layoutId == QLatin1String(kLayoutCountdown)) return QStringLiteral("Countdown");
+    if (layoutId == QLatin1String(kLayoutCountUp))   return QStringLiteral("Count up");
+    if (layoutId == QLatin1String(kLayoutClock))     return QStringLiteral("Clock");
+    if (layoutId == QLatin1String(kLayoutMessage))   return QStringLiteral("Message");
     // A custom id authored in the visual editor. Showing the raw id beats
     // showing nothing; the editor lets the author set a real name anyway.
     return layoutId;

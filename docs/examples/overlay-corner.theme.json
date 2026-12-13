@@ -1,0 +1,259 @@
+{
+  "name": "Corner",
+  "kind": "overlay",
+  "tokens": {
+    "version": 3,
+    "canvas": {
+      "width": 1920,
+      "height": 1080
+    },
+    "layouts": [
+      {
+        "id": "countdown",
+        "name": "Countdown",
+        "default": true,
+        "nodes": [
+          {
+            "id": "card",
+            "kind": "container",
+            "style": {
+              "x": 70,
+              "y": 76,
+              "width": 27,
+              "height": 17,
+              "z": 0,
+              "opacity": 0.85,
+              "backgroundColor": "#0b0d12"
+            },
+            "data": {
+              "layerName": "Card"
+            }
+          },
+          {
+            "id": "caption",
+            "kind": "text",
+            "style": {
+              "x": 72,
+              "y": 78,
+              "width": 23,
+              "height": 4.5,
+              "z": 3,
+              "opacity": 1,
+              "color": "#9aa6b2",
+              "fontFamily": "Funnel Sans",
+              "fontPixelSize": 30,
+              "fontWeight": 600,
+              "lineHeightMultiplier": 1.15,
+              "textAlign": "center",
+              "verticalAlign": "center",
+              "letterSpacing": 2,
+              "textTransform": "uppercase"
+            },
+            "data": {
+              "layerName": "Caption",
+              "linkage": "overlayCaption",
+              "autoResize": true,
+              "maxFontSize": 30
+            }
+          },
+          {
+            "id": "time",
+            "kind": "text",
+            "style": {
+              "x": 72,
+              "y": 82.5,
+              "width": 23,
+              "height": 9,
+              "z": 3,
+              "opacity": 1,
+              "color": "#ffffff",
+              "fontFamily": "Funnel Sans",
+              "fontPixelSize": 110,
+              "fontWeight": 700,
+              "lineHeightMultiplier": 1.15,
+              "textAlign": "center",
+              "verticalAlign": "center",
+              "tabularNumbers": true
+            },
+            "data": {
+              "layerName": "Time",
+              "linkage": "overlayText",
+              "autoResize": true,
+              "maxFontSize": 110
+            }
+          }
+        ]
+      },
+      {
+        "id": "countUp",
+        "name": "Count up",
+        "nodes": [
+          {
+            "id": "card",
+            "kind": "container",
+            "style": {
+              "x": 70,
+              "y": 76,
+              "width": 27,
+              "height": 17,
+              "z": 0,
+              "opacity": 0.85,
+              "backgroundColor": "#0b0d12"
+            },
+            "data": {
+              "layerName": "Card"
+            }
+          },
+          {
+            "id": "caption",
+            "kind": "text",
+            "style": {
+              "x": 72,
+              "y": 78,
+              "width": 23,
+              "height": 4.5,
+              "z": 3,
+              "opacity": 1,
+              "color": "#9aa6b2",
+              "fontFamily": "Funnel Sans",
+              "fontPixelSize": 30,
+              "fontWeight": 600,
+              "lineHeightMultiplier": 1.15,
+              "textAlign": "center",
+              "verticalAlign": "center",
+              "letterSpacing": 2,
+              "textTransform": "uppercase"
+            },
+            "data": {
+              "layerName": "Caption",
+              "linkage": "overlayCaption",
+              "autoResize": true,
+              "maxFontSize": 30
+            }
+          },
+          {
+            "id": "time",
+            "kind": "text",
+            "style": {
+              "x": 72,
+              "y": 82.5,
+              "width": 23,
+              "height": 9,
+              "z": 3,
+              "opacity": 1,
+              "color": "#ffffff",
+              "fontFamily": "Funnel Sans",
+              "fontPixelSize": 110,
+              "fontWeight": 700,
+              "lineHeightMultiplier": 1.15,
+              "textAlign": "center",
+              "verticalAlign": "center",
+              "tabularNumbers": true
+            },
+            "data": {
+              "layerName": "Time",
+              "linkage": "overlayText",
+              "autoResize": true,
+              "maxFontSize": 110
+            }
+          }
+        ]
+      },
+      {
+        "id": "clock",
+        "name": "Clock",
+        "nodes": [
+          {
+            "id": "card",
+            "kind": "container",
+            "style": {
+              "x": 70,
+              "y": 81,
+              "width": 27,
+              "height": 12,
+              "z": 0,
+              "opacity": 0.85,
+              "backgroundColor": "#0b0d12"
+            },
+            "data": {
+              "layerName": "Card"
+            }
+          },
+          {
+            "id": "time",
+            "kind": "text",
+            "style": {
+              "x": 72,
+              "y": 82.5,
+              "width": 23,
+              "height": 9,
+              "z": 3,
+              "opacity": 1,
+              "color": "#ffffff",
+              "fontFamily": "Funnel Sans",
+              "fontPixelSize": 110,
+              "fontWeight": 700,
+              "lineHeightMultiplier": 1.15,
+              "textAlign": "center",
+              "verticalAlign": "center",
+              "tabularNumbers": true
+            },
+            "data": {
+              "layerName": "Time",
+              "linkage": "overlayText",
+              "autoResize": true,
+              "maxFontSize": 110
+            }
+          }
+        ]
+      },
+      {
+        "id": "message",
+        "name": "Message",
+        "nodes": [
+          {
+            "id": "card",
+            "kind": "container",
+            "style": {
+              "x": 70,
+              "y": 76,
+              "width": 27,
+              "height": 17,
+              "z": 0,
+              "opacity": 0.85,
+              "backgroundColor": "#0b0d12"
+            },
+            "data": {
+              "layerName": "Card"
+            }
+          },
+          {
+            "id": "message",
+            "kind": "text",
+            "style": {
+              "x": 72,
+              "y": 77.5,
+              "width": 23,
+              "height": 14,
+              "z": 3,
+              "opacity": 1,
+              "color": "#ffffff",
+              "fontFamily": "Funnel Sans",
+              "fontPixelSize": 44,
+              "fontWeight": 600,
+              "lineHeightMultiplier": 1.15,
+              "textAlign": "center",
+              "verticalAlign": "center"
+            },
+            "data": {
+              "layerName": "Message",
+              "linkage": "overlayText",
+              "autoResize": true,
+              "maxFontSize": 44
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

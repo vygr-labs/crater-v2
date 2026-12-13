@@ -125,6 +125,9 @@ private slots:
             conn.exec(u"DELETE FROM kv WHERE key = 'default_scripture_theme_id'");
             conn.exec(u"DELETE FROM themes WHERE name IN ('Plum & Rose', 'Graphite & Cyan')");
             conn.exec(u"UPDATE themes SET created_at = created_at - 86400000");
+            // A database from before V016 holds no overlay themes; V015 (re-run
+            // below) rebuilds the table with a kind CHECK that refuses them.
+            conn.exec(u"DELETE FROM themes WHERE kind = 'overlay'");
             conn.setUserVersion(11);
         }
         crater::runAllMigrations();
@@ -146,6 +149,9 @@ private slots:
         }
         {
             crater::db::Connection conn(crater::db::DbPaths::appDbPath());
+            // A database from before V016 holds no overlay themes; V015 (re-run
+            // below) rebuilds the table with a kind CHECK that refuses them.
+            conn.exec(u"DELETE FROM themes WHERE kind = 'overlay'");
             conn.setUserVersion(11);
         }
         crater::runAllMigrations();

@@ -543,10 +543,10 @@ bool WorkingTheme::hasLayout(QString layoutId) const
     return indexOfLayout(layoutId) >= 0;
 }
 
-QStringList WorkingTheme::unusedStandardLayoutIds() const
+QStringList WorkingTheme::unusedStandardLayoutIds(QString kind) const
 {
     QStringList out;
-    for (const QString& id : crater::tokens::standardLayoutIds()) {
+    for (const QString& id : crater::tokens::standardLayoutIds(kind)) {
         if (indexOfLayout(id) < 0) out << id;
     }
     return out;

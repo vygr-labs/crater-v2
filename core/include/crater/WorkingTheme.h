@@ -128,7 +128,9 @@ public:
     // The standard ids (ThemeTokens.h) this theme has NOT used yet — what
     // an "add design" menu should offer, so authors reach for the shared
     // vocabulary before minting an id no other theme can honour.
-    Q_INVOKABLE QStringList unusedStandardLayoutIds() const;
+    // kind picks the vocabulary: the deck designs, or for "overlay" the
+    // countdown / count up / clock / message designs.
+    Q_INVOKABLE QStringList unusedStandardLayoutIds(QString kind = {}) const;
 
     // Switches which layout `nodes` reads through to. No-op on an unknown
     // id. Emits currentLayoutChanged() + nodesChanged().

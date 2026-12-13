@@ -48,6 +48,8 @@ Column {
         { label: qsTr("Strong's part of speech"), value: "strongsPartOfSpeech" },
         { label: qsTr("Strong's text"),     value: "strongsText"           },
         { label: qsTr("Strong's page (1 / 3)"), value: "strongsPage"       },
+        { label: qsTr("Countdown, clock or message"), value: "overlayText" },
+        { label: qsTr("Countdown caption"), value: "overlayCaption"        },
         { label: qsTr("Custom text"),       value: "custom"                }
     ]
     readonly property string _linkageLabel: {
@@ -253,6 +255,47 @@ Column {
                 min: -2; max: 10; step: 0.1
                 onLive:   function(v) { root._liveStyle("letterSpacing", v) }
                 onCommit: function(v) { root._commitStyle("letterSpacing", v) }
+            }
+
+            // Even-width digits: a countdown or clock otherwise shifts
+            // sideways every second as "1" and "0" swap widths.
+            Item {
+                id: tnumRow
+                anchors.left: parent.left
+                width: 220
+                height: 32
+                readonly property bool _on: !!(node && node.style && node.style.tabularNumbers)
+                Row {
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 8
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18; height: 18
+                        radius: 0
+                        color: tnumRow._on ? Theme.color.brand : Theme.color.canvas
+                        border.color: tnumRow._on ? Theme.color.brand : Theme.color.borderStrong
+                        border.width: 1
+                        AppIcon {
+                            anchors.centerIn: parent
+                            visible: tnumRow._on
+                            name: "check"; size: Theme.icon.sm
+                            color: "#ffffff"
+                        }
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: qsTr("Even-width digits")
+                        color: Theme.color.textSecondary
+                        font.family: Theme.font.family
+                        font.pixelSize: Theme.font.bodySize
+                        font.weight: Theme.font.weightMedium
+                    }
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root._setStyle("tabularNumbers", !tnumRow._on)
+                }
             }
         }
     }

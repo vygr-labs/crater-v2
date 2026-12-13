@@ -180,6 +180,7 @@ shows a picture.
 | `fontPixelSize`        | no       | integer `> 0` (at 1080p canvas scale)         |
 | `fontWeight`           | no       | `100..900` in steps of 100                    |
 | `fontItalic`           | no       | boolean                                       |
+| `tabularNumbers`       | no       | boolean. Even-width digits, so a countdown does not shift as it ticks |
 | `letterSpacing`        | no       | number `-2..10`                               |
 | `lineHeightMultiplier` | no       | number `0.5..3.0`                             |
 | `textAlign`            | no       | `left` \| `center` \| `right`                 |

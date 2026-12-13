@@ -726,7 +726,7 @@ ExportResult exportImpl(const QString& sourceRoot, const QString& profileName,
                     c.exec(QStringLiteral(
                         "DELETE FROM kv WHERE key NOT IN ('default_song_theme_id', "
                         "'default_scripture_theme_id', 'default_presentation_theme_id', "
-                        "'default_strongs_theme_id')"));
+                        "'default_strongs_theme_id', 'default_overlay_theme_id')"));
                 } else {
                     c.exec(QStringLiteral("DELETE FROM kv"));
                     c.exec(QStringLiteral("DELETE FROM themes"));
@@ -1775,7 +1775,8 @@ ImportResult importArchive(const QString& archivePath, unsigned parts,
                         "FROM themes ORDER BY id"));
                     static const QSet<QString> kinds{ QStringLiteral("song"), QStringLiteral("scripture"),
                                                       QStringLiteral("presentation"),
-                                                      QStringLiteral("strongs") };
+                                                      QStringLiteral("strongs"),
+                                                      QStringLiteral("overlay") };
                     while (st.step()) {
                         const qint64  id      = st.columnInt64(0);
                         const QString kind    = st.columnText(1);
@@ -1852,7 +1853,7 @@ ImportResult importArchive(const QString& archivePath, unsigned parts,
                         auto sel = appSrc->prepare(QStringLiteral(
                             "SELECT key, value FROM kv WHERE key IN ('default_song_theme_id', "
                             "'default_scripture_theme_id', 'default_presentation_theme_id', "
-                            "'default_strongs_theme_id')"));
+                            "'default_strongs_theme_id', 'default_overlay_theme_id')"));
                         auto put = dst.prepare(QStringLiteral(
                             "INSERT INTO kv (key, value) VALUES (?, ?) "
                             "ON CONFLICT(key) DO UPDATE SET value = excluded.value"));
