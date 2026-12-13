@@ -54,8 +54,12 @@ Item {
         function onOutputModeChanged() { overlayRoot._rev++ }
     }
 
+    // Nothing is looked up while the overlay is hidden: every output's scene
+    // and both Live monitors mount one, and a theme edit would otherwise
+    // send each of them back to the database for a screen showing nothing.
     readonly property var theme: {
         _rev  // dep
+        if (!visible) return ({})
         if (themeId > 0) {
             const t = ThemeService.theme(themeId)
             if (t.id > 0) return t
@@ -72,9 +76,13 @@ Item {
         : mode === "countup"  ? "countUp"
         : mode === "clock"    ? "clock"
                               : "countdown"
+    // A design the author emptied falls back to the default design, as a
+    // missing one does, rather than leaving the screen to the plain text.
     readonly property var _nodes: {
         _rev  // dep
-        return _tokens.layouts ? ThemeService.layoutNodes(_tokens, layoutId, 0, 0) : []
+        if (!_tokens.layouts) return []
+        const own = ThemeService.layoutNodes(_tokens, layoutId, 0, 0)
+        return own.length > 0 ? own : ThemeService.layoutNodes(_tokens, "", 0, 0)
     }
 
     function _resolve(node) {
@@ -136,6 +144,7 @@ Item {
         anchors.centerIn: parent
         width: parent.width * 0.86
         visible: !graphLoader.active && overlayRoot.visible
+                 && !(overlayRoot.theme && overlayRoot.theme.id > 0)
         text: overlayRoot.text
         color: "#ffffff"
         horizontalAlignment: Text.AlignHCenter

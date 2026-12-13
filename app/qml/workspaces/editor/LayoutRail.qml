@@ -169,11 +169,15 @@ Rectangle {
         // "section" still reads as a section divider under someone else's
         // theme, while a custom id falls back to the default design. Nudging
         // toward the shared vocabulary costs the author nothing.
-        if (items.length > 0) items.push({ separator: true })
-        items.push({
-            label: qsTr("Custom design…"), iconName: "edit",
-            action: function() { root._promptCustom() }
-        })
+        // Not for Timers & messages: the overlay only ever shows its four
+        // designs, so a custom one could be built but never seen.
+        if (root.workspace.themeKind !== "overlay") {
+            if (items.length > 0) items.push({ separator: true })
+            items.push({
+                label: qsTr("Custom design…"), iconName: "edit",
+                action: function() { root._promptCustom() }
+            })
+        }
         AppState.openContextMenuAt(originItem, 0, originItem.height + 4, items,
                                    { menuWidth: 200, dx: -160 })
     }
