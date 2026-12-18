@@ -173,6 +173,23 @@ Item {
                     onToggled: SettingsService.projectionBehindConsole = !SettingsService.projectionBehindConsole }
             }
 
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.color.borderSubtle }
+
+            // The live dock beside open dialogs (LiveControlsDock.qml). Lives
+            // under Output because it is about keeping control of what the
+            // audience sees, not about how the console looks. Flipping it
+            // while this dialog is open shows or hides the dock right here,
+            // which doubles as a preview of what the setting does.
+            Item { Layout.fillWidth: true; Layout.preferredHeight: 56
+                Column { anchors.left: parent.left; anchors.right: liveDockToggle.left; anchors.rightMargin: Theme.space.lg; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                    Text { text: qsTr("Keep live controls beside dialogs"); color: Theme.color.textPrimary; font.family: Theme.font.family; font.pixelSize: Theme.font.bodySize; font.weight: Theme.font.weightMedium }
+                    Text { width: parent.width; text: qsTr("Change slides or switch scripture while an editor or Settings is open"); color: Theme.color.textTertiary; font.family: Theme.font.family; font.pixelSize: Theme.font.smallSize; elide: Text.ElideRight }
+                }
+                ToggleSwitch { id: liveDockToggle; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    value: SettingsService.liveControlsOverDialogs
+                    onToggled: SettingsService.liveControlsOverDialogs = !SettingsService.liveControlsOverDialogs }
+            }
+
             // ── TRANSITIONS ──────────────────────────────────────────────
             // Per-output transition between live items + between pages of the
             // same item. Style and duration are independently settable for
