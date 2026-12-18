@@ -48,7 +48,11 @@ Item {
         case UpdateService.Downloading:
             return qsTr("Downloading version %1...").arg(UpdateService.availableVersion)
         case UpdateService.ReadyToInstall:
-            return qsTr("Version %1 is downloaded and ready.").arg(UpdateService.availableVersion)
+            // Say what installing does before the button is pressed. "Restart"
+            // alone read as restarting the computer.
+            return UpdateService.installMode === "run"
+                   ? qsTr("Version %1 is downloaded. Installing it closes Crater and opens it again when it is done. Your computer does not restart.").arg(UpdateService.availableVersion)
+                   : qsTr("Version %1 is downloaded and ready.").arg(UpdateService.availableVersion)
         case UpdateService.Failed:
             return UpdateService.lastError
         default:
@@ -67,10 +71,9 @@ Item {
     // else happen, and the update stalls until someone finds the prompt.
     function _confirmInstall() {
         AppState.openModal("confirm", {
-            title:       qsTr("Install update now?"),
-            body:        qsTr("Crater will close, install version %1, and reopen. Windows will ask you to allow the installer to make changes, so watch for that prompt. Anything on the projection screen goes dark until Crater is back.")
-                             .arg(UpdateService.availableVersion),
-            confirmText: qsTr("Close and install"),
+            title:       qsTr("Update Crater to version %1?").arg(UpdateService.availableVersion),
+            body:        qsTr("Crater will close, install the update, and open again on its own. Only Crater restarts, not your computer. Windows will ask you to allow the installer to make changes, so watch for that prompt. Anything on the projection screen goes dark until Crater is back."),
+            confirmText: qsTr("Close Crater and update"),
             onConfirm:   function() { UpdateService.installUpdate() }
         })
     }
@@ -94,7 +97,7 @@ Item {
 
             // ── Installed version + current status ───────────────────────
             // Kept as a custom layout rather than a SettingRow because the
-            // status line changes colour on failure and caps at two lines.
+            // status line changes colour on failure and caps at three lines.
             Item {
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.max(versionText.implicitHeight, checkButton.height)
@@ -128,7 +131,7 @@ Item {
                         font.family: Theme.font.family
                         font.pixelSize: Theme.font.smallSize
                         wrapMode: Text.WordWrap
-                        maximumLineCount: 2
+                        maximumLineCount: 3
                         elide: Text.ElideRight
                     }
                 }
@@ -275,12 +278,12 @@ Item {
                     iconName: "check"
                     visible: root._state === UpdateService.ReadyToInstall
                              && UpdateService.installMode === "run"
-                    text: qsTr("Install and restart")
+                    text: qsTr("Update Crater now")
                     onClicked: root._confirmInstall()
                 }
 
                 // macOS cannot replace a running bundle, so the wording
-                // promises what actually happens instead of a restart.
+                // promises what actually happens instead of an update in place.
                 PrimaryButton {
                     variant: "brand"
                     iconName: "external-link"
