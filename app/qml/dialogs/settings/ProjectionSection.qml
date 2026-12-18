@@ -157,18 +157,27 @@ Item {
 
             Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.color.borderSubtle }
 
-            // Picks between the two single-screen arrangements: the corner
-            // preview on top (off, the former behaviour) and a full-size
-            // render pinned underneath (on). Inert while a second display
-            // is attached, which the label says rather than dimming the row
-            // — an operator configuring this on a two-monitor desk is
-            // usually preparing for a one-monitor venue.
-            Item { Layout.fillWidth: true; Layout.preferredHeight: 56
-                Column { anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                    Text { text: qsTr("Single display: full-size projection behind the console"); color: Theme.color.textPrimary; font.family: Theme.font.family; font.pixelSize: Theme.font.bodySize; font.weight: Theme.font.weightMedium }
-                    Text { text: qsTr("Renders at full screen size but pinned under every window, so it shows through wherever the console is not. Off keeps the small corner preview."); color: Theme.color.textTertiary; font.family: Theme.font.family; font.pixelSize: Theme.font.smallSize }
+            // Picks between the two arrangements for an output that shares
+            // the console's display: the corner preview on top (off) and the
+            // EasyWorship 7 style full-size output stacked directly under the
+            // console (on). Applies with one display, or with several when the
+            // output display above is the console's own screen. Not dimmed on
+            // a desk where the output has its own screen: an operator
+            // configuring this there is usually preparing for a one-monitor
+            // venue. Grows with its subtitle (which wraps) because that text
+            // has to explain the way back, the part people get stuck on.
+            Item { Layout.fillWidth: true
+                Layout.preferredHeight: Math.max(56, behindCol.implicitHeight + Theme.space.lg * 2)
+                Column { id: behindCol
+                    anchors.left: parent.left; anchors.right: behindToggle.left; anchors.rightMargin: Theme.space.lg
+                    anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                    Text { text: qsTr("Same screen as the console: show output behind it"); color: Theme.color.textPrimary; font.family: Theme.font.family; font.pixelSize: Theme.font.bodySize; font.weight: Theme.font.weightMedium }
+                    Text { width: parent.width; wrapMode: Text.WordWrap
+                        text: qsTr("The output fills the screen behind the console and shows wherever the console does not cover it. Click the output to bring it to the front. Click it again or press Esc to go back to the console. Off shows a small preview in the corner instead.")
+                        color: Theme.color.textTertiary; font.family: Theme.font.family; font.pixelSize: Theme.font.smallSize }
                 }
-                ToggleSwitch { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                ToggleSwitch { id: behindToggle
+                    anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                     value: SettingsService.projectionBehindConsole
                     onToggled: SettingsService.projectionBehindConsole = !SettingsService.projectionBehindConsole }
             }
