@@ -28,6 +28,7 @@
 #include <QRegularExpression>
 #include <QSaveFile>
 #include <QSet>
+#include <QUrl>
 #include <QUuid>
 #include <QtConcurrent>
 
@@ -1554,8 +1555,18 @@ bool    ThemeService::exportBusy() const         { return m_exportBusy; }
 qreal   ThemeService::exportProgress() const     { return m_exportProgress; }
 QString ThemeService::exportProgressText() const { return m_exportProgressText; }
 
+namespace {
+// Themes dropped on the Themes tab arrive as file:// URLs, picked ones as
+// plain paths. Both import the same way.
+QString localImportPath(const QString& path)
+{
+    return path.startsWith(QStringLiteral("file:")) ? QUrl(path).toLocalFile() : path;
+}
+} // namespace
+
 ThemeImportReport ThemeService::importThemeFile(QString filePath)
 {
+    filePath = localImportPath(filePath);
     ThemeImportReport report;
     m_lastImportError.clear();
     if (!m_impl) {
@@ -2016,6 +2027,7 @@ qint64 ThemeService::importThemeJsonFile(QString filePath)
     // hand. Unlike importThemeFile's .craterheme ZIP, a JSON theme references
     // no bundled media/fonts, so there is no asset relocation: it's just
     // validate-and-create. See qt/docs/theme-schema.md for the authored shape.
+    filePath = localImportPath(filePath);
     m_lastImportError.clear();
     if (!m_impl) { m_lastImportError = QStringLiteral("theme service not initialized"); return 0; }
 

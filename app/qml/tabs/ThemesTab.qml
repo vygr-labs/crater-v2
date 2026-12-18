@@ -223,6 +223,82 @@ Item {
         }
     }
 
+    // ── Theme import ────────────────────────────────────────────────────
+    // One path for the Import menu (several files at once) and for files
+    // dropped on the tab. A .json file is a plain-JSON theme; anything else
+    // goes to the bundle importer, which refuses what isn't a .craterheme.
+    readonly property var _themeFilePattern: /\.(craterheme|json)$/i
+
+    function importThemePaths(paths) {
+        if (!paths || paths.length === 0) return
+        const failed = []      // { name, error }
+        const warnings = []    // "name: warning"
+        let imported = 0
+        let bundles = 0
+        let lastWasJson = false
+        for (let i = 0; i < paths.length; i++) {
+            const path = String(paths[i])
+            const file = path.replace(/^.*[\\/]/, "")
+            const name = path.startsWith("file:") ? decodeURIComponent(file) : file
+            lastWasJson = /\.json$/i.test(path)
+            if (lastWasJson) {
+                if (ThemeService.importThemeJsonFile(path) === 0) {
+                    failed.push({ name: name, error: ThemeService.lastImportError()
+                                                     || qsTr("JSON theme import failed") })
+                    continue
+                }
+            } else {
+                // ThemeImportReport (Q_GADGET). themeId === 0 is a
+                // catastrophic failure; warnings are best-effort issues on
+                // an otherwise-successful import.
+                const report = ThemeService.importThemeFile(path)
+                if (report.themeId === 0) {
+                    failed.push({ name: name, error: report.errorMessage
+                                                     || ThemeService.lastImportError()
+                                                     || qsTr("Import failed") })
+                    continue
+                }
+                bundles++
+                const lines = report.mediaWarnings.concat(report.fontWarnings)
+                for (let j = 0; j < lines.length; j++)
+                    warnings.push(paths.length > 1 ? name + ": " + lines[j] : lines[j])
+            }
+            imported++
+        }
+
+        // A bundle can carry video backgrounds. Those land via
+        // MediaService::importPathSync, which emits allMediaChanged but NOT
+        // importFinished, so the startup-wired thumbnail sweep never sees
+        // them and the clips show no poster until the next launch. Kick the
+        // sweep here (no-op for ids already done).
+        if (bundles > 0) VideoThumbnailer.ensureForAllVideos()
+
+        if (paths.length === 1) {
+            if (failed.length > 0) {
+                root._importError = failed[0].error
+                errorClearTimer.restart()
+            } else if (warnings.length > 0) {
+                root._statusMessage = qsTr("Import succeeded with warnings:") + "\n"
+                                      + warnings.join("\n")
+            } else if (lastWasJson) {
+                root._statusMessage = qsTr("Imported theme from JSON")
+            }
+            return
+        }
+
+        // Several files: one summary that stays up, since a list of failures
+        // is too long to read before the 5s error banner clears.
+        if (imported === 0) {
+            root._importError = qsTr("Could not import any of the %1 themes").arg(paths.length)
+            errorClearTimer.restart()
+        }
+        const lines = [qsTr("Imported %1 of %2 themes").arg(imported).arg(paths.length)]
+        for (let k = 0; k < failed.length; k++)
+            lines.push(failed[k].name + ": " + failed[k].error)
+        if (warnings.length > 0) lines.push(qsTr("Warnings:"))
+        root._statusMessage = lines.concat(warnings).join("\n")
+    }
+
     // ── Header: filter chips (left) + Import / New theme (right) ────────
     // On a narrow tab the two button groups would overlap, so the right-hand
     // actions wrap to a second row beneath the filter chips. Keyed on the two
@@ -300,57 +376,19 @@ Item {
                         // carry media + fonts. See ARCHITECTURE.md §10.
                         { label: qsTr("Import theme…"), iconName: "upload",
                           action: function() {
-                              const path = FileDialogService.chooseOpenFile(
-                                  qsTr("Import Theme"),
-                                  [qsTr("Crater Theme (*.craterheme)"), qsTr("All Files (*.*)")])
-                              if (!path || path.length === 0) return
-
-                              // ThemeImportReport (Q_GADGET). themeId === 0 is a
-                              // catastrophic failure; warnings are best-effort
-                              // issues on an otherwise-successful import.
-                              const report = ThemeService.importThemeFile(path)
-                              if (report.themeId === 0) {
-                                  root._importError = report.errorMessage
-                                                   || ThemeService.lastImportError()
-                                                   || qsTr("Import failed")
-                                  errorClearTimer.restart()
-                                  return
-                              }
-
-                              // A bundle can carry video backgrounds. Those land
-                              // via MediaService::importPathSync, which emits
-                              // allMediaChanged but NOT importFinished, so the
-                              // startup-wired thumbnail sweep never sees them and
-                              // the clips show no poster until the next launch.
-                              // Kick the sweep here (no-op for ids already done).
-                              VideoThumbnailer.ensureForAllVideos()
-
-                              if (report.mediaWarnings.length > 0
-                                  || report.fontWarnings.length > 0) {
-                                  const lines = report.mediaWarnings
-                                                .concat(report.fontWarnings)
-                                  root._statusMessage =
-                                      qsTr("Import succeeded with warnings:") + "\n"
-                                      + lines.join("\n")
-                              }
+                              root.importThemePaths(FileDialogService.chooseOpenFiles(
+                                  qsTr("Import Themes"),
+                                  [qsTr("Crater Theme (*.craterheme)"), qsTr("All Files (*.*)")],
+                                  "themeImport"))
                           } },
                         // Plain-JSON theme — gradients / colors / system fonts,
                         // no bundled assets (see qt/docs/theme-schema.md).
                         { label: qsTr("Import theme JSON…"), iconName: "file-text",
                           action: function() {
-                              const path = FileDialogService.chooseOpenFile(
+                              root.importThemePaths(FileDialogService.chooseOpenFiles(
                                   qsTr("Import Theme JSON"),
-                                  [qsTr("Theme JSON (*.json)"), qsTr("All Files (*.*)")])
-                              if (!path || path.length === 0) return
-
-                              const id = ThemeService.importThemeJsonFile(path)
-                              if (id === 0) {
-                                  root._importError = ThemeService.lastImportError()
-                                                   || qsTr("JSON theme import failed")
-                                  errorClearTimer.restart()
-                                  return
-                              }
-                              root._statusMessage = qsTr("Imported theme from JSON")
+                                  [qsTr("Theme JSON (*.json)"), qsTr("All Files (*.*)")],
+                                  "themeImport"))
                           } },
                         { separator: true },
                         // Font import is a deliberate, separate consent action —
@@ -986,6 +1024,73 @@ Item {
                         AppState.setActiveFocus("library")
                         selection.toggle(modelData.id)
                     }
+                }
+            }
+        }
+    }
+
+    // ── Drop to import ──────────────────────────────────────────────────
+    // Theme files dragged in from Explorer import like the Import menu.
+    // A drag with no theme file in it is refused, so the cursor says so.
+    DropArea {
+        id: dropZone
+        anchors.fill: parent
+        z: 10
+
+        property bool isOver: false
+
+        function _themeUrls(urls) {
+            const out = []
+            for (let i = 0; i < urls.length; i++) {
+                const u = urls[i].toString()
+                if (root._themeFilePattern.test(u)) out.push(u)
+            }
+            return out
+        }
+
+        onEntered: function(drag) {
+            isOver = drag.hasUrls && _themeUrls(drag.urls).length > 0
+            drag.accepted = isOver
+        }
+        onExited: isOver = false
+        onDropped: function(drop) {
+            isOver = false
+            const urls = drop.hasUrls ? _themeUrls(drop.urls) : []
+            if (urls.length === 0) return
+            drop.accept()
+            root.importThemePaths(urls)
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            anchors.margins: Theme.space.sm
+            visible: dropZone.isOver
+            color: Qt.rgba(Theme.color.brand.r, Theme.color.brand.g, Theme.color.brand.b, 0.18)
+            border.color: Theme.color.brand
+            border.width: 2
+
+            Column {
+                anchors.centerIn: parent
+                spacing: Theme.space.sm
+                AppIcon {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    name: "cloud-upload"; size: Theme.icon.xxl
+                    color: Theme.color.brand
+                }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: qsTr("Drop themes here")
+                    color: Theme.color.textPrimary
+                    font.family: Theme.font.family
+                    font.pixelSize: Theme.font.titleSize
+                    font.weight: Theme.font.weightSemiBold
+                }
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: qsTr(".craterheme and theme .json files will be imported")
+                    color: Theme.color.textSecondary
+                    font.family: Theme.font.family
+                    font.pixelSize: Theme.font.smallSize
                 }
             }
         }
