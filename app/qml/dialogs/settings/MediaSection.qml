@@ -65,6 +65,30 @@ Item {
                 }
             }
 
+            // ── PLAYBACK ─────────────────────────────────────────────────
+            // Same value as the Live pane's transport fader (persisted in
+            // SettingsService.mediaVolume, applied by MediaPlaybackService).
+            // SettingRow-shaped by hand: SettingRow.qml isn't on this branch.
+            SettingsSectionHeader { title: qsTr("Playback") }
+
+            Item { Layout.fillWidth: true; Layout.preferredHeight: 68
+                Column { anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                    Text { text: qsTr("Video volume"); color: Theme.color.textPrimary; font.family: Theme.font.family; font.pixelSize: Theme.font.bodySize; font.weight: Theme.font.weightMedium }
+                    Text { text: qsTr("Sound level of videos on the projection output, in percent"); color: Theme.color.textTertiary; font.family: Theme.font.family; font.pixelSize: Theme.font.smallSize }
+                }
+                SimpleSlider {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 280
+                    min: 0
+                    max: 100
+                    step: 5
+                    value: Math.round(SettingsService.mediaVolume * 100)
+                    onLive: function(v) { SettingsService.mediaVolume = v / 100 }
+                }
+            }
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.color.borderSubtle }
+
             // ── PER-ITEM ─────────────────────────────────────────────────
             SettingsSectionHeader { title: qsTr("Per-item overrides") }
 
