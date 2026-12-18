@@ -52,6 +52,9 @@
 #include "StartupSplash.h"
 #include "TranslationService.h"
 #include "WindowChrome.h"
+#ifdef CRATER_DEMO_DRIVER
+#include "DemoDriver.h"
+#endif
 #include "VideoThumbnailer.h"
 
 #include "crater/BibleService.h"
@@ -764,6 +767,10 @@ int main(int argc, char* argv[])
             }, Qt::QueuedConnection);
         }
     }
+
+#ifdef CRATER_DEMO_DRIVER
+    crater::DemoDriver::startIfRequested(&engine, &app);
+#endif
 
     // ─── Stage 6: wire the headless NDI renderer ────────────────────────
     // Must come AFTER loadFromModule — the renderer shares the engine to

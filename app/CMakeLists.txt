@@ -368,6 +368,14 @@ target_link_libraries(crater
         Crater::Core
 )
 
+# Scripted input for recording tutorial videos (see app/src/DemoDriver.h).
+# Off by default so release builds never carry it.
+option(CRATER_DEMO_DRIVER "Build the tutorial-recording input driver" OFF)
+if(CRATER_DEMO_DRIVER)
+    target_sources(crater PRIVATE src/DemoDriver.cpp src/DemoDriver.h)
+    target_compile_definitions(crater PRIVATE CRATER_DEMO_DRIVER)
+endif()
+
 set_target_properties(crater PROPERTIES
     WIN32_EXECUTABLE ON
     MACOSX_BUNDLE  ON

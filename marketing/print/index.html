@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crater · Worship projection software for churches</title>
+<meta name="description" content="Crater is free worship projection software for churches. Bible verses, song lyrics, pictures, videos and sermon slides from one console, on Windows and Mac.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Display&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* Crater marketing page, print direction.
+   Borrowed from printed church material: the bulletin masthead and its
+   order of service, a Bible page for scripture, a hymnal page for songs,
+   book plates for screenshots and a colophon for the small print.
+   One accent, the rubric red old Bibles use for headings. */
+
+:root {
+  --paper:   #f4eee2;
+  --paper-2: #ebe3d3;
+  --mat:     #fbf8f1;
+  --ink:     #1e1a15;
+  --ink-2:   #4f463c;
+  --ink-3:   #7a6f62;
+  --hair:    #cdbfa8;
+  --rubric:  #a2271c;
+
+  --display: "Libre Caslon Display", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --text:    "Libre Caslon Text", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1.0625rem/1.65 var(--text);
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+}
+img { max-width: 100%; height: auto; display: block; }
+h1, h2, h3 { text-wrap: balance; }
+p, li, figcaption { text-wrap: pretty; }
+a { color: inherit; text-decoration-color: var(--hair); text-underline-offset: .18em; }
+a:hover { color: var(--rubric); text-decoration-color: currentColor; }
+
+.page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-inline: clamp(16px, 4vw, 48px);
+}
+
+/* Small capitals, set by hand since the face has none */
+.caps {
+  text-transform: uppercase;
+  letter-spacing: .16em;
+  font-size: .72rem;
+}
+
+/* ─── Masthead ─────────────────────────────────────────── */
+.masthead { padding-top: 20px; text-align: center; }
+.dateline {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 7px 0 6px;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink-2);
+}
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: .22em;
+  margin: 26px 0 4px;
+  font: 400 clamp(3.4rem, 11vw, 6.4rem)/1 var(--display);
+  letter-spacing: .01em;
+  text-decoration: none;
+}
+.wordmark:hover { color: var(--ink); }
+.wordmark svg { width: .74em; height: .74em; flex: none; }
+.tagline { margin: 0 0 22px; font-style: italic; color: var(--ink-2); }
+.sections {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 28px;
+  padding: 10px 0 11px;
+  border-top: 1px solid var(--ink);
+  border-bottom: 4px double var(--ink);
+}
+.sections a { text-decoration: none; }
+
+/* ─── Opening ──────────────────────────────────────────── */
+.hero { padding: clamp(40px, 7vw, 76px) 0 clamp(32px, 5vw, 48px); }
+.hero h1 {
+  margin: 0 0 clamp(24px, 4vw, 40px);
+  font: 400 clamp(3rem, 9.5vw, 7.4rem)/.94 var(--display);
+  letter-spacing: -.012em;
+}
+.hero-body {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  gap: clamp(24px, 4vw, 56px);
+  align-items: start;
+}
+.lede { margin: 0; font-size: clamp(1.18rem, 2.1vw, 1.4rem); line-height: 1.5; }
+.actions { border-left: 1px solid var(--hair); padding-left: clamp(20px, 3vw, 40px); }
+.actions .btn { display: block; text-align: center; }
+.actions .btn + .btn { margin-top: 10px; }
+
+.btn {
+  display: inline-block;
+  padding: 15px 22px 14px;
+  background: var(--ink);
+  color: var(--paper);
+  text-decoration: none;
+  text-transform: uppercase;
+  letter-spacing: .16em;
+  font-size: .78rem;
+  line-height: 1.2;
+}
+.btn:hover { background: var(--rubric); color: var(--paper); }
+.btn-quiet { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.btn-quiet:hover { background: var(--ink); color: var(--paper); }
+.fine { margin: 12px 0 0; font-size: .86rem; color: var(--ink-3); }
+
+/* ─── Plates ───────────────────────────────────────────── */
+.plate { margin: 0; }
+.plate .frame {
+  background: var(--mat);
+  border: 1px solid var(--hair);
+  padding: clamp(6px, 1.2vw, 14px);
+}
+.plate img { border: 1px solid var(--ink); background: #111; }
+.plate figcaption {
+  margin-top: 12px;
+  font-style: italic;
+  font-size: .95rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+  max-width: 44em;
+}
+.plate-no {
+  font-style: normal;
+  color: var(--rubric);
+  margin-right: .5em;
+}
+
+/* ─── Section openers ──────────────────────────────────── */
+section.chapter { padding: clamp(56px, 9vw, 104px) 0 0; }
+.running-head {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  color: var(--rubric);
+}
+.running-head::before,
+.running-head::after { content: ""; flex: 1; border-top: 1px solid var(--hair); }
+h2 {
+  margin: 22px 0 clamp(28px, 4vw, 44px);
+  font: 400 clamp(2.1rem, 4.6vw, 3.3rem)/1.06 var(--display);
+  max-width: 17em;
+}
+
+/* ─── Order of service ─────────────────────────────────── */
+.service { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--ink); }
+.service li {
+  display: grid;
+  grid-template-columns: max-content minmax(24px, 1fr) fit-content(34em);
+  align-items: baseline;
+  gap: 14px;
+  padding: 15px 0 14px;
+  border-bottom: 1px solid var(--hair);
+}
+.service .part { font-weight: 700; letter-spacing: .01em; }
+.service .leader { border-bottom: 2px dotted var(--ink-3); transform: translateY(-.28em); }
+.service .what { font-style: italic; color: var(--ink-2); text-align: right; }
+
+/* ─── Bible page ───────────────────────────────────────── */
+.bible {
+  columns: 2 20em;
+  column-gap: clamp(28px, 5vw, 64px);
+  column-rule: 1px solid var(--hair);
+  font-size: 1.1rem;
+  line-height: 1.7;
+  text-align: justify;
+  hyphens: auto;
+  margin-bottom: clamp(32px, 5vw, 52px);
+}
+.bible p { margin: 0; }
+.bible p::first-letter {
+  float: left;
+  font: 400 4.2em/.82 var(--display);
+  color: var(--rubric);
+  padding: .06em .08em 0 0;
+}
+.bible sup {
+  color: var(--rubric);
+  font-size: .64em;
+  font-weight: 700;
+  margin: 0 .22em 0 .5em;
+  vertical-align: .55em;
+  line-height: 0;
+}
+.typed { font-style: italic; white-space: nowrap; }
+
+/* ─── Hymnal page ──────────────────────────────────────── */
+.hymnal {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: clamp(28px, 5vw, 64px);
+  align-items: start;
+}
+.hymn-credits {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  padding-bottom: 10px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--ink);
+  font-style: italic;
+  font-size: .92rem;
+  color: var(--ink-2);
+}
+.stanzas { list-style: none; margin: 0; padding: 0; counter-reset: stanza; }
+.stanzas li {
+  counter-increment: stanza;
+  display: grid;
+  grid-template-columns: 1.8em 1fr;
+  margin-bottom: 1.1em;
+  font-size: 1.1rem;
+  line-height: 1.6;
+}
+.stanzas li::before { content: counter(stanza); font-weight: 700; }
+
+/* ─── Themes ───────────────────────────────────────────── */
+.themes-top {
+  display: grid;
+  grid-template-columns: minmax(0, 6fr) minmax(0, 6fr);
+  gap: clamp(28px, 5vw, 64px);
+  align-items: start;
+  margin-bottom: clamp(32px, 5vw, 52px);
+}
+.themes-top p { margin: 0 0 1em; font-size: 1.1rem; }
+.slot {
+  aspect-ratio: 4 / 3;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ink);
+  background:
+    repeating-linear-gradient(135deg, transparent 0 11px, rgba(30, 26, 21, .07) 11px 12px),
+    var(--paper-2);
+  color: var(--ink-3);
+}
+
+/* ─── Colophon ─────────────────────────────────────────── */
+.colophon {
+  max-width: 34em;
+  margin: 0 auto;
+  padding: clamp(64px, 10vw, 112px) 0 0;
+  text-align: center;
+}
+.fleuron { margin: 0 auto; width: 120px; display: block; }
+.colophon h2 { margin: 14px auto 18px; font-size: 1.7rem; max-width: none; }
+.colophon p.body { margin: 0; font-style: italic; line-height: 1.75; color: var(--ink-2); }
+
+/* ─── Download ─────────────────────────────────────────── */
+.download { padding: clamp(64px, 10vw, 112px) 0 0; }
+.card {
+  border: 1px solid var(--ink);
+  outline: 1px solid var(--ink);
+  outline-offset: 5px;
+  margin: 6px;
+  padding: clamp(24px, 4vw, 48px);
+  background: var(--mat);
+}
+.card h2 { margin-top: 0; }
+.platforms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(24px, 4vw, 56px);
+}
+.platforms > div { display: grid; grid-row: span 4; grid-template-rows: subgrid; align-items: start; justify-items: start; }
+.platforms h3 { margin: 0 0 2px; font: 400 1.7rem/1.2 var(--display); }
+.platforms .req { margin: 0 0 18px; color: var(--ink-2); }
+.platforms .fine { margin-top: 12px; }
+.card > .fine { margin-top: clamp(24px, 3vw, 36px); padding-top: 14px; border-top: 1px solid var(--hair); }
+
+/* ─── Footer ───────────────────────────────────────────── */
+.foot {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin-top: clamp(64px, 10vw, 104px);
+  padding: 12px 0 40px;
+  border-top: 4px double var(--ink);
+  color: var(--ink-2);
+}
+.foot nav { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+
+/* ─── Narrow screens ───────────────────────────────────── */
+@media (max-width: 760px) {
+  .hero-body,
+  .hymnal,
+  .themes-top,
+  .platforms { grid-template-columns: minmax(0, 1fr); }
+  .actions { border-left: 0; padding-left: 0; border-top: 1px solid var(--hair); padding-top: 22px; }
+  .service li { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .service .leader { display: none; }
+  .service .what { text-align: left; }
+  .bible { text-align: left; }
+  .platforms { row-gap: 32px; }
+  .platforms > div { grid-row: auto; grid-template-rows: none; }
+}
+@media (max-width: 480px) {
+  .dateline span:last-child { display: none; }
+  .dateline { justify-content: center; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <div class="dateline caps"><span>Edition 0.7.2</span><span>Free for every church</span></div>
+    <a class="wordmark" href="#" aria-label="Crater home">
+      <svg viewBox="0 0 64 64" aria-hidden="true" fill="currentColor" stroke="currentColor">
+        <path d="M 54.5 19 A 26 26 0 1 0 54.5 45" fill="none" stroke-width="8"/>
+        <circle cx="32" cy="32" r="6.5" fill="var(--rubric)" stroke="none"/>
+      </svg><span>Crater</span>
+    </a>
+    <p class="tagline">Worship projection software for Windows and Mac</p>
+    <nav class="sections caps" aria-label="Sections">
+      <a href="#service">The service</a>
+      <a href="#scripture">Scripture</a>
+      <a href="#songs">Songs</a>
+      <a href="#themes">Themes</a>
+      <a href="#download">Download</a>
+      <a href="https://crater.voyagerlabs.tech/">Documentation</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Put the words on the&nbsp;wall.</h1>
+      <div class="hero-body">
+        <p class="lede">Crater is free projection software for churches. Bible verses, song lyrics, pictures, videos and sermon slides go from one console to the projector and the live stream.</p>
+        <div class="actions">
+          <a class="btn" href="https://github.com/vygr-labs/crater-v2/releases/download/v0.7.2/Crater-Setup-0.7.2.exe">Download for Windows</a>
+          <a class="btn btn-quiet" href="https://github.com/vygr-labs/crater-v2/releases/download/v0.7.2/Crater-0.7.2-macos.dmg">Download for Mac</a>
+          <p class="fine">Version 0.7.2 for Windows 10 and 11 and for macOS 14 or later.</p>
+        </div>
+      </div>
+    </section>
+
+    <figure class="plate">
+      <div class="frame">
+        <img src="img/console.webp" width="1920" height="1020"
+             alt="The Crater console. The schedule is on the left, Preview in the middle and Live on the right, with the song library below it filtered by the word grace.">
+      </div>
+      <figcaption><span class="plate-no caps">Plate I</span>The console on a Sunday morning. The first slide of <em>1000 Reasons</em> is on the wall, and the next song waits in Preview.</figcaption>
+    </figure>
+
+    <section class="chapter" id="service">
+      <div class="running-head caps"><span>The service</span></div>
+      <h2>One console from the first song to the benediction.</h2>
+      <ol class="service">
+        <li><span class="part">Before the service</span><span class="leader" aria-hidden="true"></span><span class="what">Your church logo holds the screen while people arrive.</span></li>
+        <li><span class="part">Praise and worship</span><span class="leader" aria-hidden="true"></span><span class="what">Lyrics come up one slide at a time from your song library.</span></li>
+        <li><span class="part">Scripture reading</span><span class="leader" aria-hidden="true"></span><span class="what">Type jn 3:16 and the verse is ready in any of 14 translations.</span></li>
+        <li><span class="part">Announcements</span><span class="leader" aria-hidden="true"></span><span class="what">Pictures, videos and PDF pages play with their own crop, loop and mute.</span></li>
+        <li><span class="part">The sermon</span><span class="leader" aria-hidden="true"></span><span class="what">Slides go on the wall while the preacher reads the notes on a stage screen.</span></li>
+        <li><span class="part">The live stream</span><span class="leader" aria-hidden="true"></span><span class="what">OBS or vMix receives the same picture over the church network through NDI.</span></li>
+        <li><span class="part">Benediction</span><span class="leader" aria-hidden="true"></span><span class="what">One click clears the words from the screen.</span></li>
+      </ol>
+    </section>
+
+    <section class="chapter" id="scripture">
+      <div class="running-head caps"><span>Scripture</span></div>
+      <h2>Find the verse before the preacher finishes the reference.</h2>
+      <div class="bible">
+        <p>Type <span class="typed">jn 3:16</span>, <span class="typed">John 3 16</span> or a few words you remember. Crater reads a reference the way people write it and puts the verse in Preview.<sup>2</sup>Fourteen translations come built in, with KJV, NKJV, NIV and ESV among them, and switching takes one click.<sup>3</sup>Type <span class="typed">John 3:16-18</span> or pick verses with the mouse, and the whole passage goes up on one slide with its verse numbers.<sup>4</sup>When the sermon turns to the Greek or the Hebrew, Strong’s definitions can go on the screen as well.<sup>5</sup>The whole Bible lives on your computer, so the reading carries on when the Wi&#8209;Fi drops.</p>
+      </div>
+      <figure class="plate">
+        <div class="frame">
+          <img src="img/scripture.webp" width="1920" height="380"
+               alt="The Scripture tab. The search box reads John 3:16 with the note Interpreted: John 3 16, the translation buttons sit below it, and John 3:16 is highlighted in the verse list.">
+        </div>
+        <figcaption><span class="plate-no caps">Plate II</span>Typing <em>jn 3:16</em> finds John 3:16 in the NKJV and puts it in Preview.</figcaption>
+      </figure>
+    </section>
+
+    <section class="chapter" id="songs">
+      <div class="running-head caps"><span>Songs</span></div>
+      <h2>Every song your church sings, in one library.</h2>
+      <div class="hymnal">
+        <div>
+          <div class="hymn-credits"><span>Words by your worship team</span><span>Imported from EasyWorship</span></div>
+          <ol class="stanzas">
+            <li><span>Lyrics keep their bold, italic, underline and colour, and they show on the wall the way you set them.</span></li>
+            <li><span>Search by title, author or any line of the lyrics. A typo still finds the song.</span></li>
+            <li><span>A whole EasyWorship 6 or 7 library comes across in one import, with the author, copyright and CCLI number of each song.</span></li>
+            <li><span>Plan the order of service during the week. Crater saves as you go and keeps a schedule for every Sunday.</span></li>
+          </ol>
+        </div>
+        <figure class="plate">
+          <div class="frame">
+            <img src="img/preview-live.webp" width="1375" height="516"
+                 alt="Preview and Live side by side. The first slide of 1000 Reasons shows in both panels, and the Live panel carries a red LIVE badge.">
+          </div>
+          <figcaption><span class="plate-no caps">Plate III</span>Preview on the left and the wall on the right. The operator lines up the next slide and double-clicks it to send it live.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="chapter" id="themes">
+      <div class="running-head caps"><span>Themes</span></div>
+      <h2>Make the screen look like your church.</h2>
+      <div class="themes-top">
+        <div>
+          <p>Design each slide in a visual editor with layers, gradients, shadows and your own fonts. Give the songs one look and the scripture another.</p>
+          <p>A theme travels as a single file, so the church down the road can use yours. When you want somewhere to start, an AI assistant can draft one for you.</p>
+        </div>
+        <figure class="plate">
+          <div class="frame">
+            <div class="slot caps">Photograph to come</div>
+          </div>
+          <figcaption><span class="plate-no caps">Plate IV</span>A Crater theme on the wall of a real sanctuary, taken from the back row during worship.</figcaption>
+        </figure>
+      </div>
+      <figure class="plate">
+        <div class="frame">
+          <img src="img/themes.webp" width="1500" height="240"
+               alt="The theme library. Cards for The God Who Pursues in light and dark, Aurora Scripture, the Default Scripture Theme and a church's own lower third.">
+        </div>
+        <figcaption><span class="plate-no caps">Plate V</span>The theme library, with the presets and the church’s own designs side by side.</figcaption>
+      </figure>
+    </section>
+
+    <section class="colophon" aria-labelledby="colophon-title">
+      <svg class="fleuron" viewBox="0 0 120 12" aria-hidden="true"><path d="M0 6h48M72 6h48" stroke="var(--ink)" stroke-width="1"/><circle cx="60" cy="6" r="4.5" fill="var(--rubric)"/></svg>
+      <h2 id="colophon-title">Colophon</h2>
+      <p class="body">Crater is free software, published under the GPL-3.0 licence by Voyager Labs in Lagos, Nigeria. It asks for no account, and your songs and services stay on your own computer. The console is translated into 21 languages and runs well on the modest laptops most sound booths already have. This edition is version 0.7.2, released in September 2026.</p>
+    </section>
+
+    <section class="download" id="download">
+      <div class="card">
+        <h2>Download Crater</h2>
+        <div class="platforms">
+          <div>
+            <h3>Windows</h3>
+            <p class="req">Windows 10 and 11</p>
+            <a class="btn" href="https://github.com/vygr-labs/crater-v2/releases/download/v0.7.2/Crater-Setup-0.7.2.exe">Download the installer</a>
+            <p class="fine">94 MB. The <a href="https://github.com/vygr-labs/crater-v2/releases/download/v0.7.2/Crater-0.7.2-win64.zip">portable zip</a> is 101 MB.</p>
+          </div>
+          <div>
+            <h3>Mac</h3>
+            <p class="req">macOS 14 Sonoma or later, on Intel and Apple Silicon</p>
+            <a class="btn" href="https://github.com/vygr-labs/crater-v2/releases/download/v0.7.2/Crater-0.7.2-macos.dmg">Download the disk image</a>
+            <p class="fine">139 MB. The <a href="https://github.com/vygr-labs/crater-v2/releases/download/v0.7.2/Crater-0.7.2-macos.zip">zip</a> is 118 MB.</p>
+          </div>
+        </div>
+        <p class="fine">Checksums and release notes for every version are on <a href="https://github.com/vygr-labs/crater-v2/releases">GitHub</a>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot caps">
+    <span>Crater, from Voyager Labs</span>
+    <nav aria-label="Footer">
+      <a href="https://crater.voyagerlabs.tech/">Documentation</a>
+      <a href="https://github.com/vygr-labs/crater-v2">GitHub</a>
+      <a href="https://github.com/vygr-labs/crater-v2/issues">Report a problem</a>
+    </nav>
+  </footer>
+
+</div>
+</body>
+</html>

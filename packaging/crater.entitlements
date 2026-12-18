@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Hardened-runtime exceptions for the Developer ID build (scripts/macos-sign.sh
+  applies these to crater.app only when signing with a real identity; ad-hoc
+  builds have no hardened runtime and need none).
+
+  disable-library-validation: NdiService dlopen()s the NDI runtime
+    (libndi.dylib from /usr/local/lib or the NDI SDK), which Vizrt signs with
+    their own Team ID. Library validation would refuse to load it and NDI
+    output would silently report "runtime not found".
+  allow-jit: the QML engine's JIT maps executable memory with MAP_JIT, which
+    hardened runtime refuses without this.
+-->
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.cs.disable-library-validation</key>
+    <true/>
+    <key>com.apple.security.cs.allow-jit</key>
+    <true/>
+</dict>
+</plist>
