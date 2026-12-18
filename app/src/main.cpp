@@ -55,6 +55,9 @@
 #include "StartupSplash.h"
 #include "TranslationService.h"
 #include "WindowChrome.h"
+#ifdef CRATER_DEMO_DRIVER
+#include "DemoDriver.h"
+#endif
 #include "VideoThumbnailer.h"
 
 #include "crater/BibleService.h"
@@ -275,7 +278,7 @@ int main(int argc, char* argv[])
     // One Crater per user (SingleInstance.h). Before the startup trace, so
     // a launch that only hands over to the running Crater leaves the
     // running one's trace alone.
-    if (!crater::instance::claim(argc, argv)) return 0;
+    if (!qEnvironmentVariableIsSet("CRATER_DEMO_PIPE") && !crater::instance::claim(argc, argv)) return 0;
 
     // Startup trace (StartupGuard.h) BEFORE any Qt code runs, so a launch
     // that dies anywhere leaves a trail, and the graphics fallback is chosen
@@ -287,7 +290,8 @@ int main(int argc, char* argv[])
 
     QApplication::setOrganizationName(QStringLiteral("Voyager Labs"));
     QApplication::setOrganizationDomain(QStringLiteral("voyagerlabs.tech"));
-    QApplication::setApplicationName(QStringLiteral("Crater"));
+    QApplication::setApplicationName(qEnvironmentVariableIsSet("CRATER_DEMO_PIPE")
+        ? QStringLiteral("CraterSongTest") : QStringLiteral("Crater"));
     QApplication::setApplicationVersion(crater::versionString());
 
     qputenv("QT_QUICK_CONTROLS_STYLE", "Basic");
@@ -849,6 +853,10 @@ int main(int argc, char* argv[])
             }, Qt::QueuedConnection);
         }
     }
+
+#ifdef CRATER_DEMO_DRIVER
+    crater::DemoDriver::startIfRequested(&engine, &app);
+#endif
 
     // ─── Stage 6: wire the headless NDI renderer ────────────────────────
     // Must come AFTER loadFromModule — the renderer shares the engine to
