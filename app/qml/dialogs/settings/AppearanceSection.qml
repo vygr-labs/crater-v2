@@ -185,6 +185,19 @@ Item {
                     value: SettingsService.reduceMotion
                     onToggled: SettingsService.reduceMotion = !SettingsService.reduceMotion }
             }
+            Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 1; color: Theme.color.borderSubtle }
+
+            // Takes effect at quit (ScheduleService::clearWorkingOnShutdown).
+            // A saved schedule with unsaved edits is kept rather than cleared.
+            Item { Layout.fillWidth: true; Layout.preferredHeight: 56
+                Column { anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                    Text { text: qsTr("Clear schedule when Crater closes"); color: Theme.color.textPrimary; font.family: Theme.font.family; font.pixelSize: Theme.font.bodySize; font.weight: Theme.font.weightMedium }
+                    Text { text: qsTr("Start each launch with an empty schedule. Saved schedules are kept."); color: Theme.color.textTertiary; font.family: Theme.font.family; font.pixelSize: Theme.font.smallSize }
+                }
+                ToggleSwitch { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                    value: SettingsService.clearScheduleOnClose
+                    onToggled: SettingsService.clearScheduleOnClose = !SettingsService.clearScheduleOnClose }
+            }
 
             // ── LOCALE ───────────────────────────────────────────────────
             SettingsSectionHeader { title: qsTr("Locale") }
