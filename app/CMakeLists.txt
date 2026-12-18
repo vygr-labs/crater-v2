@@ -112,6 +112,7 @@ qt_add_qml_module(crater
         qml/controls/ToggleSwitch.qml
         qml/controls/SelectChip.qml
         qml/controls/Combobox.qml
+        qml/controls/CheckRow.qml
 
         # ── Theme-rendering components (shared by ProjectionWindow,
         #    ThemesTab tiles, and the theme editor canvas) ─────────────
@@ -197,6 +198,9 @@ qt_add_qml_module(crater
         qml/dialogs/ScheduleDropdownPopover.qml
         qml/dialogs/ExportThemeDialog.qml
         qml/dialogs/AiDesignDialog.qml
+        qml/dialogs/ProfileExportDialog.qml
+        qml/dialogs/ProfileImportDialog.qml
+        qml/dialogs/ProfilePickerDialog.qml
 
         # ── Settings sections ─────────────────────────────────────────
         qml/dialogs/settings/SettingsSectionHeader.qml
@@ -209,6 +213,7 @@ qt_add_qml_module(crater
         qml/dialogs/settings/RemoteControlSection.qml
         qml/dialogs/settings/NdiSection.qml
         qml/dialogs/settings/UpdatesSection.qml
+        qml/dialogs/settings/ProfilesSection.qml
         qml/dialogs/settings/DiagnosticsSection.qml
 )
 
